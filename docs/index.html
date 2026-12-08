@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+<title>Advocate Billing with RCM-Correct Invoicing &amp; TDS · Open MSME</title>
+<meta name="description" content="A free, single-binary tool for Indian advocates and small law firms: invoices that charge no GST where reverse charge applies under Notification 13/2017-CT(R), the exemption for private and small-business clients under Notification 12/2017-CT(R), the deduction a client should make under section 194J, and a reconciliation of receipts against Form 26AS and the AIS.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Advocate billing <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Professional services · India</p>
+    <h1>The GST on your legal fees is not yours to charge</h1>
+    <p class="lede">Legal services supplied by an advocate or a firm of advocates to a business entity are taxable in the <em>client's</em> hands. The client pays the tax direct to the government; the advocate charges none and owes none. Supplied to anybody who is not a business entity — or to a small one — the same service is exempt and nobody pays. Advocates routinely bill the wrong way round, and separately have to chase the tax clients deduct under section 194J but do not always deposit. This tool gets the direction right on every bill, and reconciles what arrived against your Form 26AS.</p>
+    <div class="who">
+      <span class="pill">Advocates, small law firms, their accountants</span>
+      <span class="pill reg">Notfn 13/2017-CT(R) Sl. 2 · Notfn 12/2017-CT(R) Sl. 45 · Income-tax Act s. 194J</span>
+      <span class="pill">One binary, runs on your own machine</span>
+    </div>
+  </section>
+
+  <div class="prose">
+
+    <h2>What it does</h2>
+    <ul>
+      <li><strong>Decides who pays, per client.</strong> You record what each client <em>is</em> — a private person, a business entity, another advocate, a government body, somebody abroad — and for a business entity, last year's aggregate turnover. The tool then says, for every bill you raise to that client, whether the GST is the client's to pay under reverse charge, or whether the supply is exempt and nobody pays. Each answer cites the notification it comes from.</li>
+      <li><strong>Issues the right document.</strong> A registered advocate billing a business entity issues a tax invoice that states the tax is payable by the recipient on reverse charge. A registered advocate billing an exempt supply issues a bill of supply. An unregistered advocate issues a fee note — and where the client is registered, the tool tells you the client raises its own invoice for the supply. The exact sentence to put on the paper is printed for you to copy.</li>
+      <li><strong>Keeps disbursements out of the supply.</strong> A court fee, filing fee or stamp paper you paid in the client's name and recover at cost is a pure-agent recovery: outside the value of the supply, so no GST attaches to it, and outside the fees for professional services, so no tax is deducted on it.</li>
+      <li><strong>Works out the deduction.</strong> Section 194J bites on the year's <em>aggregate</em>, not on each bill, so the bill that crosses the limit carries the deduction on everything credited to that client in the year so far. The tool tracks the running total per client per financial year and shows you what should actually arrive. It also shows the higher rate that applies where your PAN has not reached the client.</li>
+      <li><strong>Reconciles three sets of figures.</strong> What you billed, what arrived with what the client said it deducted, and what the income-tax department has actually been credited with in your Form 26AS or AIS. The gap between the second and the third is money out of your pocket until the client fixes it, and the tool names it, client by client.</li>
+      <li><strong>Audits a bill you already issued.</strong> Type in what a past bill charged and what came back. The tool recomputes it and tells you plainly if GST was charged on a bill that was under reverse charge — tax you collected and now owe — or if a client paid you gross with nothing deducted, in which case no credit will ever appear in your 26AS.</li>
+      <li><strong>Refuses to guess.</strong> Three cases turn on a reading, a later amendment or a fact the tool cannot see: a Government client, a senior advocate briefed by another advocate, and a client outside India. The tool will not invent an answer. You set each one once your adviser has told you, and every bill follows your setting while still saying on its face that the choice was yours.</li>
+    </ul>
+
+    <h2>Worked example</h2>
+    <p>S. Rao, an individual advocate with no GST registration, bills Acme Industries Private Limited — turnover ₹5 crore last year — for a writ petition. Fees ₹2,00,000, plus a court fee of ₹5,000 paid on Acme's behalf.</p>
+    <pre>SR/2026-27/001                              10 November 2026
+Acme Industries Private Limited · Writ petition
+
+  Professional fees                           ₹2,00,000.00
+  Value of the supply                         ₹2,00,000.00
+  Court fee recovered at cost (pure agent)        ₹5,000.00
+  GST charged by the advocate                        ₹0.00
+  ───────────────────────────────────────────────────────
+  Total on the bill                           ₹2,05,000.00
+  Less TDS u/s 194J at 10% on the fees           ₹20,000.00
+  ───────────────────────────────────────────────────────
+  You should receive                          ₹1,85,000.00
+
+  GST payable by Acme to the government:         ₹36,000.00
+  (18% of ₹2,00,000 — not on the court fee, and not to you)
+
+  "GST on this invoice is payable by the recipient under
+   reverse charge (Notification No. 13/2017-Central Tax
+   (Rate), Sl. No. 2). No GST has been charged by the
+   advocate."</pre>
+    <p>Acme pays ₹1,80,000 and its Form 16A says ₹20,000 was deducted. Three months later the 26AS shows only ₹12,000. The reconciliation puts it bluntly:</p>
+    <pre>Acme Industries Private Limited        2026-27
+  Fees billed                               ₹2,00,000.00
+  Received                                  ₹1,80,000.00
+  Outstanding                                  ₹5,000.00
+  Tax that should have been deducted          ₹20,000.00
+  Tax the client says it deducted             ₹20,000.00
+  Tax credited in your 26AS                   ₹12,000.00
+  Missing credit                               ₹8,000.00
+
+  ✗ Deducted ₹20,000.00, credited ₹12,000.00: ₹8,000.00 is
+    missing. Tax deducted but not deposited is not a credit
+    you can claim, so this is money out of your pocket until
+    the client fixes it.
+  ✓ ₹36,000.00 of GST on your 2026-27 bills is payable by
+    your clients under reverse charge. You charged none of
+    it and you owe none of it.</pre>
+    <p>Had S. Rao added 18% to that bill, the checker would have said so: <em>"₹36,000 of GST was charged on a bill that was under reverse charge. You collected tax you were not entitled to collect and now owe it."</em></p>
+
+    <h2>The rules it implements</h2>
+
+    <h3>Reverse charge: Notification No. 13/2017-Central Tax (Rate), Sl. No. 2</h3>
+    <p>Legal services supplied, directly or indirectly, by an individual advocate including a senior advocate, or by a firm of advocates, to a <strong>business entity located in the taxable territory</strong> are taxable in the hands of the recipient. The notification is made under <strong>section 9(3) of the CGST Act 2017</strong>: the recipient pays the tax as if it were the supplier. The advocate charges nothing and pays nothing. Being designated a senior advocate does not move the charge back on to you.</p>
+
+    <h3>The exemption: Notification No. 12/2017-Central Tax (Rate), Sl. No. 45</h3>
+    <p>Legal services by a firm of advocates, or by an individual advocate other than a senior advocate, are exempt where supplied to an advocate or firm of advocates providing legal services, to any person other than a business entity, or to a business entity whose aggregate turnover in the preceding financial year was up to the amount that makes it eligible for exemption from registration. A senior advocate's services are exempt where supplied to a person other than a business entity, or to such a small business entity.</p>
+    <p>The tool uses <strong>₹20 lakh</strong> for that turnover test and it is editable, because some States use a lower figure. Check current rules.</p>
+
+    <h3>Registration: Notification No. 5/2017-Central Tax and CGST Act s. 23(1)(a)</h3>
+    <p>A person making only supplies on which the whole of the tax is payable by the recipient under reverse charge is exempt from obtaining registration, and a person engaged exclusively in supplying wholly exempt services is not liable to register. Between them, those two cover most advocates' entire practice — which is why most advocates do not need a GSTIN, however large their fees. Aggregate turnover still counts reverse-charge and exempt supplies; the relief comes from the notification and from section 23, not from being under a threshold. Anything you bill that is neither exempt nor under reverse charge is a forward-charge supply, and the tool watches that figure against <strong>section 22</strong> for you.</p>
+
+    <h3>What goes on the paper</h3>
+    <p><strong>CGST Rules 2017, rule 46</strong>: a tax invoice must state whether the tax is payable on reverse charge. <strong>CGST Act s. 31(3)(c) and rule 49</strong>: a registered person supplying an exempt service issues a bill of supply, which shows no tax. <strong>CGST Act s. 31(3)(f)</strong>: where a registered person pays tax under reverse charge on a supply from an unregistered supplier, that recipient issues the invoice itself.</p>
+
+    <h3>Pure agent: CGST Rules 2017, rule 33</h3>
+    <p>Expenditure incurred as a pure agent of the recipient — paid in the client's name, at cost, and shown separately — is excluded from the value of the supply. Court fees, filing fees and stamp paper qualify when recovered at cost. Add a mark-up and it stops being a pure-agent recovery and becomes part of your fee.</p>
+
+    <h3>TDS: Income-tax Act 1961, s. 194J</h3>
+    <p>Fees for professional services are liable to deduction at <strong>10%</strong>. No deduction is required until the aggregate credited or paid to the payee in the financial year exceeds the limit; when it does, the deduction falls on the whole aggregate, which is why one bill can carry a deduction larger than itself. The limit is a parameter in the tool — it has been raised — so set it to the one that applies to the year you are billing. An individual or HUF paying for a personal matter is not required to deduct at all.</p>
+    <p><strong>Section 206AA</strong>: where the deductee's PAN is not furnished, tax is deducted at the higher of the applicable rate and 20%. <strong>CBDT Circular No. 23/2017</strong>: tax is deducted on the amount excluding the GST on services where GST is shown separately — and under reverse charge there is no GST on your bill at all, so the deduction falls on the whole fee.</p>
+
+    <h3>Getting the credit: ss. 199, 201, 203 and Rule 37BA</h3>
+    <p>Credit for tax deducted is given on the basis of what is reported against your PAN. A client that deducts and does not deposit leaves you with no credit to claim, and a liability of its own. Form 16A carries the challan details and the PAN the client used — the two things you need to chase it. The tool matches your 26AS lines to clients by TAN, falling back to a cautious name match, and lists any line that matches nobody, because that is either a missing TAN or income somebody has reported paying you.</p>
+
+    <h2>Install &amp; run</h2>
+    <p>One binary, nothing outside the Go standard library. With Go 1.25 or later:</p>
+    <pre>git clone https://github.com/Sreenivas-Sadhu-Prabhakara/advocate-billing-rcm-correct-invoicing
+cd advocate-billing-rcm-correct-invoicing
+go build -o advocate-billing-rcm-correct-invoicing .
+./advocate-billing-rcm-correct-invoicing     # then open http://127.0.0.1:8080/
+
+# another port or data file
+./advocate-billing-rcm-correct-invoicing -addr 127.0.0.1:8231 -data ~/chambers.json
+
+# the tests
+go test ./...</pre>
+    <p>It listens on the loopback address only, so nothing on your network can reach it unless you change <code>-addr</code> yourself.</p>
+
+    <h2>What it stores</h2>
+    <p>One JSON file at the <code>-data</code> path, which only your user account can read. It is written atomically, so an interrupted save cannot corrupt it. The tool makes <strong>no outbound network call</strong>: no account, no telemetry, no connection to the GST portal and none to the income-tax portal. You download your own Form 26AS and import it as a CSV; nothing leaves your machine.</p>
+
+    <div class="featgrid">
+      <div class="feat"><h3>The direction, right</h3><p>Reverse charge, exempt or forward charge, decided per client and cited to the notification.</p></div>
+      <div class="feat"><h3>The words for the bill</h3><p>The reverse-charge declaration, the bill of supply, the self-invoice rule — printed ready to copy.</p></div>
+      <div class="feat"><h3>Pure agent</h3><p>Court fees recovered at cost stay out of the value of the supply and out of the deduction.</p></div>
+      <div class="feat"><h3>194J on the aggregate</h3><p>The running total per client per year, and the bill that crosses the limit carrying the whole deduction.</p></div>
+      <div class="feat"><h3>26AS against your books</h3><p>Deducted, credited, and the gap — client by client, with the unmatched statement lines listed.</p></div>
+      <div class="feat"><h3>Three honest blanks</h3><p>Government clients, senior-to-advocate briefs and foreign clients are settings, not invented answers.</p></div>
+    </div>
+
+    <h2>Scope and accuracy</h2>
+    <div class="note">
+      <p>This is a billing aid, not legal or tax advice, and it files nothing. Rates, thresholds and limits change by notification and by Finance Act. Every one of them is editable in the tool and labelled "check current rules". Where the tool is not confident of a rule it says so on the answer and leaves the choice to you, rather than quoting a serial number it cannot verify.</p>
+      <p><strong>Not covered:</strong> IGST and inter-State supplies (the GST shown is split CGST/SGST); place of supply and export of services; e-invoicing; GST returns of any kind; the client's own self-invoice and payment voucher; arbitral tribunal services, which have their own entry; a senior advocate's fees billed through the instructing advocate; credit notes; advance tax and your own income-tax computation; sections 206AB and 194Q; a running ledger of TDS carried between years.</p>
+      <p><strong>What a check cannot do:</strong> a GSTIN is verified for shape and check character offline, which cannot confirm it is registered. A PAN and a TAN are verified for shape only. The deductor name match in the reconciliation is deliberately cautious and will leave a line unmatched rather than attach it to the wrong client — record each client's TAN and the match becomes exact.</p>
+      <p>Money is held in integer paise throughout; no amount in this tool is ever a binary float. Rounding is half up, and the expected deduction is rounded to the whole rupee by default because tax is deposited in whole rupees.</p>
+    </div>
+
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span><a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+</body>
+</html>

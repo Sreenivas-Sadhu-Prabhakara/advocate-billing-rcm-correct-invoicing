@@ -1,0 +1,18 @@
+# the built binary
+/advocate-billing-rcm-correct-invoicing
+/advocate-billing-rcm-correct-invoicing.exe
+
+# the billing book — somebody's clients, fees and PANs, never commit them
+*-data.json
+*-data.json.tmp-*
+*.csv
+
+# scratch space for a local test run
+.tmp/
+
+# editor and OS litter
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/

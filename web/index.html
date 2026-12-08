@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; connect-src 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>Advocate Billing with RCM-Correct Invoicing &amp; TDS · Open MSME</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Advocate billing <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <span class="tag" id="data-file" title="Where your billing book is stored"></span>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Professional services · India</p>
+    <h1>Bill legal work the way GST actually treats it</h1>
+    <p class="lede">Legal services to a business entity are taxable in your <em>client's</em> hands, not yours: the client pays the GST direct and your bill shows none. To anybody who is not a business entity, the same service is exempt. This tool issues the right document for each client, works out what the client should deduct under section 194J, and reconciles what arrived against your Form 26AS.</p>
+    <div class="who">
+      <span class="pill">Advocates, small law firms, their accountants</span>
+      <span class="pill reg">Notfn 13/2017-CT(R) Sl. 2 · Notfn 12/2017-CT(R) Sl. 45 · s. 194J</span>
+      <span class="pill">Runs on your machine</span>
+    </div>
+  </section>
+
+  <nav class="tabs seg" aria-label="Sections">
+    <button type="button" data-tab="clients" aria-pressed="true">Clients</button>
+    <button type="button" data-tab="bills" aria-pressed="false">Bills</button>
+    <button type="button" data-tab="receipts" aria-pressed="false">Receipts</button>
+    <button type="button" data-tab="recon" aria-pressed="false">26AS reconciliation</button>
+    <button type="button" data-tab="check" aria-pressed="false">Check a bill</button>
+    <button type="button" data-tab="rules" aria-pressed="false">Rates &amp; rules</button>
+  </nav>
+
+  <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
+
+  <!-- ───────── clients ───────── -->
+  <section class="panel" id="panel-clients">
+    <section class="card">
+      <h2>Your practice</h2>
+      <p class="hint">Who is issuing the bills. Your standing matters: the exemption for legal services to another advocate is written for an individual advocate other than a senior advocate, and for a firm of advocates.</p>
+      <form id="practice-form" novalidate>
+        <div class="row3">
+          <div class="field"><label for="pr-name">Name of the advocate or firm</label><input type="text" id="pr-name" autocomplete="organization"></div>
+          <div class="field"><label for="pr-standing">Standing</label><select id="pr-standing"></select></div>
+          <div class="field"><label for="pr-prefix">Bill number prefix <span class="hint">serial runs per financial year</span></label><input type="text" id="pr-prefix" maxlength="12" spellcheck="false"></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="pr-pan">Your PAN <span class="hint">the client needs it or deducts at 20%</span></label><input type="text" id="pr-pan" maxlength="10" spellcheck="false"></div>
+          <div class="field"><label for="pr-gstin">Your GSTIN <span class="hint">leave blank if you are not registered</span></label><input type="text" id="pr-gstin" maxlength="15" spellcheck="false"></div>
+          <div class="field"><label for="pr-enrol">Bar enrolment number</label><input type="text" id="pr-enrol" spellcheck="false"></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="pr-state">State</label><input type="text" id="pr-state"></div>
+          <div class="field"><label for="pr-forward">Receipts this year that are neither exempt nor reverse charge <span class="hint">lectures, writing, other consultancy</span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="pr-forward" inputmode="decimal"></div></div>
+          <div class="field"><label for="pr-address">Address on the bill</label><input type="text" id="pr-address"></div>
+        </div>
+        <div class="btnrow"><button class="btn primary" type="submit">Save practice</button></div>
+      </form>
+      <div id="registration-out"></div>
+    </section>
+
+    <div class="cols calc">
+      <section class="card">
+        <h2 id="client-form-title">Add a client</h2>
+        <p class="hint">What the client <em>is</em> decides who pays the GST, so it is the first question. "Business entity" is the phrase the notification uses: any person carrying out business. Somebody suing over a family property is not one; the same person's shop is.</p>
+        <form id="client-form" novalidate>
+          <input type="hidden" id="cl-id">
+          <div class="row2">
+            <div class="field"><label for="cl-name">Client name</label><input type="text" id="cl-name" required></div>
+            <div class="field"><label for="cl-kind">What the client is</label><select id="cl-kind"></select></div>
+          </div>
+          <div class="business-only">
+            <div class="row2">
+              <div class="field"><label for="cl-turnover">Aggregate turnover last financial year <span class="hint">as the client has confirmed it</span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="cl-turnover" inputmode="decimal"></div></div>
+              <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="cl-above"> Client has confirmed it is above the threshold, without giving a figure</label></div>
+            </div>
+          </div>
+          <div class="row3">
+            <div class="field"><label for="cl-pan">Client PAN</label><input type="text" id="cl-pan" maxlength="10" spellcheck="false"></div>
+            <div class="field"><label for="cl-tan">Client TAN <span class="hint">on every Form 16A; makes the 26AS match exact</span></label><input type="text" id="cl-tan" maxlength="10" spellcheck="false"></div>
+            <div class="field"><label for="cl-gstin">Client GSTIN</label><input type="text" id="cl-gstin" maxlength="15" spellcheck="false"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="cl-deducts"> This client deducts tax at source</label></div>
+            <div class="field"><label for="cl-rate">Deduction rate it uses <span class="hint">% — blank for the standard rate</span></label><input type="text" id="cl-rate" inputmode="decimal"></div>
+          </div>
+          <div class="field"><label for="cl-note">Note</label><input type="text" id="cl-note"></div>
+          <div class="btnrow">
+            <button class="btn primary" type="submit" id="cl-save">Add client</button>
+            <button class="btn ghost" type="button" id="cl-cancel" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+      <section class="card sticky" aria-live="polite">
+        <h2>Who pays the GST</h2>
+        <div id="treatment-out"><p class="empty">Pick a client below, or fill in the form, to see the treatment.</p></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Clients</h2>
+      <div class="tablewrap">
+        <table class="breakdown" id="clients-table">
+          <thead><tr><th>Client</th><th>What it is</th><th class="num">Turnover last FY</th><th>GST on your bills</th><th>Deducts</th><th>TAN</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="empty" id="clients-empty">No clients yet. Add one above.</p>
+    </section>
+  </section>
+
+  <!-- ───────── bills ───────── -->
+  <section class="panel" id="panel-bills" hidden>
+    <section class="card">
+      <h2 id="bill-form-title">Raise a bill</h2>
+      <p class="hint">Professional fees are the supply. A court fee or filing fee you paid on the client's behalf and recover at cost is a disbursement: it stays outside the value of the supply and outside the deduction.</p>
+      <form id="bill-form" novalidate>
+        <input type="hidden" id="bl-id">
+        <div class="row3">
+          <div class="field"><label for="bl-client">Client</label><select id="bl-client" required></select></div>
+          <div class="field"><label for="bl-date">Date</label><input type="date" id="bl-date" required></div>
+          <div class="field"><label for="bl-number">Bill number <span class="hint">blank takes the next in the series</span></label><input type="text" id="bl-number" spellcheck="false"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="bl-matter">Matter</label><input type="text" id="bl-matter"></div>
+          <div class="field"><label for="bl-override">GST treatment <span class="hint">leave on automatic unless your adviser says otherwise</span></label>
+            <select id="bl-override">
+              <option value="">Work it out from the client</option>
+              <option value="rcm">Reverse charge — the client pays</option>
+              <option value="exempt">Exempt — nobody pays</option>
+              <option value="forward">Forward charge — I charge the GST</option>
+              <option value="unsettled">Unsettled — say so on the bill</option>
+            </select>
+          </div>
+        </div>
+        <h3 class="sub">Lines</h3>
+        <div id="bill-lines"></div>
+        <div class="btnrow">
+          <button class="btn ghost" type="button" id="bl-add-line">Add a line</button>
+        </div>
+        <div class="field"><label for="bl-note">Note on the bill</label><input type="text" id="bl-note"></div>
+        <div class="btnrow">
+          <button class="btn primary" type="submit" id="bl-save">Save bill</button>
+          <button class="btn ghost" type="button" id="bl-cancel" hidden>Cancel edit</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <h2>The bill as it should read</h2>
+      <div id="bill-preview"><p class="empty">Save a bill to see the document, the GST position and the expected deduction.</p></div>
+    </section>
+
+    <section class="card">
+      <h2>Billing book</h2>
+      <div class="row3">
+        <div class="field"><label for="bl-fy">Financial year</label><select id="bl-fy"></select></div>
+        <div class="field"><label>&nbsp;</label><a class="btn ghost" id="bl-csv" href="api/bills.csv" download="billing-book.csv">Download as CSV</a></div>
+        <div></div>
+      </div>
+      <div id="bills-totals"></div>
+      <div class="tablewrap">
+        <table class="breakdown" id="bills-table">
+          <thead><tr><th>Bill</th><th>Date</th><th>Client</th><th>GST</th><th class="num">Fees</th><th class="num">You charge</th><th class="num">Client pays govt</th><th class="num">TDS</th><th class="num">Net due</th><th class="num">Received</th><th class="num">Balance</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="empty" id="bills-empty">No bills in this year.</p>
+    </section>
+  </section>
+
+  <!-- ───────── receipts ───────── -->
+  <section class="panel" id="panel-receipts" hidden>
+    <section class="card">
+      <h2>Record what arrived</h2>
+      <p class="hint">Two figures, not one: the credit in your bank, and the deduction the client says it made. The second is what you will look for in your 26AS.</p>
+      <form id="receipt-form" novalidate>
+        <input type="hidden" id="rc-id">
+        <div class="row3">
+          <div class="field"><label for="rc-bill">Against which bill</label><select id="rc-bill"></select></div>
+          <div class="field"><label for="rc-date">Date received</label><input type="date" id="rc-date" required></div>
+          <div class="field"><label for="rc-mode">How</label><input type="text" id="rc-mode" list="mode-list"><datalist id="mode-list"><option value="NEFT"><option value="RTGS"><option value="UPI"><option value="Cheque"><option value="Cash"></datalist></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="rc-amount">Credited to your bank</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="rc-amount" inputmode="decimal"></div></div>
+          <div class="field"><label for="rc-tds">Tax the client deducted</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="rc-tds" inputmode="decimal"></div></div>
+          <div class="field"><label for="rc-note">Note</label><input type="text" id="rc-note"></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" type="submit" id="rc-save">Save receipt</button>
+          <button class="btn ghost" type="button" id="rc-cancel" hidden>Cancel edit</button>
+        </div>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Receipts</h2>
+      <div class="tablewrap">
+        <table class="breakdown" id="receipts-table">
+          <thead><tr><th>Date</th><th>Client</th><th>Bill</th><th class="num">Credited</th><th class="num">Deducted</th><th>How</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="empty" id="receipts-empty">No receipts yet.</p>
+    </section>
+  </section>
+
+  <!-- ───────── reconciliation ───────── -->
+  <section class="panel" id="panel-recon" hidden>
+    <section class="card">
+      <h2>Books against receipts against Form 26AS</h2>
+      <div class="row3">
+        <div class="field"><label for="rec-fy">Financial year</label><select id="rec-fy"></select></div>
+        <div class="field"><label>&nbsp;</label><a class="btn ghost" id="rec-csv" href="api/reconcile.csv" download="tds-reconciliation.csv">Download as CSV</a></div>
+        <div></div>
+      </div>
+      <div id="recon-out"></div>
+    </section>
+
+    <section class="card">
+      <h2>Your 26AS or AIS lines</h2>
+      <p class="hint" id="import-cols"></p>
+      <div class="row3">
+        <div class="field"><label for="import-file">Import a CSV</label><input type="file" id="import-file" accept=".csv,text/csv"></div>
+        <div class="field"><label for="import-mode">How to import</label>
+          <select id="import-mode"><option value="replace">Replace every line (a fresh 26AS download)</option><option value="merge">Add to what is already here</option></select>
+        </div>
+        <div class="field"><label>&nbsp;</label><a class="btn ghost" href="api/statement-template.csv" download="26as-import-template.csv">Download the template</a></div>
+      </div>
+      <div class="btnrow"><button class="btn primary" type="button" id="import-run">Import</button></div>
+      <div id="import-report"></div>
+
+      <h3 class="sub">Or type a line from a Form 16A</h3>
+      <form id="statement-form" novalidate>
+        <input type="hidden" id="st-id">
+        <div class="row3">
+          <div class="field"><label for="st-fy">Financial year</label><input type="text" id="st-fy" placeholder="2026-27" spellcheck="false"></div>
+          <div class="field"><label for="st-quarter">Quarter</label><select id="st-quarter"><option value="">whole year</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></div>
+          <div class="field"><label for="st-source">Source</label><select id="st-source"><option value="26AS">Form 26AS</option><option value="AIS">AIS</option></select></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="st-tan">Deductor TAN</label><input type="text" id="st-tan" maxlength="10" spellcheck="false"></div>
+          <div class="field"><label for="st-name">Deductor name</label><input type="text" id="st-name"></div>
+          <div class="field"><label for="st-section">Section</label><input type="text" id="st-section" placeholder="194J" spellcheck="false"></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="st-paid">Amount paid or credited</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="st-paid" inputmode="decimal"></div></div>
+          <div class="field"><label for="st-tax">Tax deducted</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="st-tax" inputmode="decimal"></div></div>
+          <div class="field"><label for="st-note">Note</label><input type="text" id="st-note"></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" type="submit" id="st-save">Save line</button>
+          <button class="btn ghost" type="button" id="st-cancel" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <div class="tablewrap">
+        <table class="breakdown" id="statement-table">
+          <thead><tr><th>FY</th><th>Qtr</th><th>Deductor</th><th>TAN</th><th>Section</th><th class="num">Paid</th><th class="num">Deducted</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="empty" id="statement-empty">No statement lines yet. Import your 26AS, or type one from a Form 16A.</p>
+    </section>
+  </section>
+
+  <!-- ───────── check a bill ───────── -->
+  <section class="panel" id="panel-check" hidden>
+    <div class="cols calc">
+      <section class="card">
+        <h2>Check a bill you already issued</h2>
+        <p class="hint">Type in what a bill charged and what arrived. The tool recomputes it from the client's details and says where it went wrong. The error it is looking for first is GST charged on a bill that was under reverse charge — tax you collected and now owe.</p>
+        <form id="check-form" novalidate>
+          <div class="row2">
+            <div class="field"><label for="ch-client">Client</label><select id="ch-client" required></select></div>
+            <div class="field"><label for="ch-date">Date of the bill</label><input type="date" id="ch-date" required></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="ch-fees">Professional fees charged</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="ch-fees" inputmode="decimal"></div></div>
+            <div class="field"><label for="ch-disb">Disbursements recovered</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="ch-disb" inputmode="decimal"></div></div>
+          </div>
+          <div class="row3">
+            <div class="field"><label for="ch-gst">GST shown on the bill</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="ch-gst" inputmode="decimal"></div></div>
+            <div class="field"><label for="ch-tds">Tax deducted</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="ch-tds" inputmode="decimal"></div></div>
+            <div class="field"><label for="ch-received">Amount that arrived</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="ch-received" inputmode="decimal"></div></div>
+          </div>
+          <div class="btnrow"><button class="btn primary" type="submit">Check the bill</button></div>
+        </form>
+      </section>
+      <section class="card sticky" aria-live="polite">
+        <h2>Verdict</h2>
+        <div id="check-out"><p class="empty">Fill in a bill to check it.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ───────── rates and rules ───────── -->
+  <section class="panel" id="panel-rules" hidden>
+    <section class="card">
+      <h2>Rates and thresholds</h2>
+      <p class="hint">These move by notification and by Finance Act. Every figure is yours to correct — check current rules on the GST and income-tax portals or with your adviser, and the arithmetic follows what you set.</p>
+      <form id="params-form" novalidate>
+        <div class="row3">
+          <div class="field"><label for="pa-gst">GST rate on legal services <span class="hint">%</span></label><input type="text" id="pa-gst" inputmode="decimal"></div>
+          <div class="field"><label for="pa-small">Small-business threshold <span class="hint">lower in some States</span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="pa-small" inputmode="decimal"></div></div>
+          <div class="field"><label for="pa-section">TDS section on the bill</label><input type="text" id="pa-section" spellcheck="false"></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="pa-tds">TDS rate <span class="hint">%</span></label><input type="text" id="pa-tds" inputmode="decimal"></div>
+          <div class="field"><label for="pa-nopan">Rate where your PAN is not given <span class="hint">% — s. 206AA</span></label><input type="text" id="pa-nopan" inputmode="decimal"></div>
+          <div class="field"><label for="pa-threshold">Section 194J limit for the year</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="pa-threshold" inputmode="decimal"></div></div>
+        </div>
+        <label class="check"><input type="checkbox" id="pa-round"> Round the expected deduction to the whole rupee</label>
+        <label class="check"><input type="checkbox" id="pa-disb"> My clients deduct on the gross, including disbursements</label>
+
+        <h3 class="sub">The three questions this tool will not guess at</h3>
+        <p class="hint">The cases below turn on a reading, a later amendment, or a fact the tool cannot see. It will not invent an answer. Set each one once your adviser has told you, and every bill will follow it — and still say that the choice was yours.</p>
+        <div class="row3">
+          <div class="field"><label for="pa-gov">Legal services to the Government or a local authority</label><select id="pa-gov"></select></div>
+          <div class="field"><label for="pa-senior">A senior advocate briefed by another advocate</label><select id="pa-senior"></select></div>
+          <div class="field"><label for="pa-foreign">A client outside India</label><select id="pa-foreign"></select></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" type="submit">Save figures</button>
+          <button class="btn ghost" type="button" id="pa-reset">Back to the shipped defaults</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Where your data lives</h2>
+      <p class="hint">One JSON file, readable only by your user account, written atomically so an interrupted save cannot corrupt it. Back it up by copying it. This tool makes no network request of any kind: it files nothing on the GST portal and reads nothing from the income-tax portal — you download your own 26AS and import it.</p>
+      <pre id="data-file-full"></pre>
+    </section>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span>Not legal or tax advice. Confirm rates, limits and dates before you rely on them.</span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
