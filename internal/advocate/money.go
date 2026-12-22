@@ -1,7 +1,7 @@
 // Package advocate holds the rules of the tool: who pays the GST on a legal
 // service, what an advocate's invoice may and may not charge, what TDS the
-// client should deduct under section 194J, and how the money that actually
-// arrived reconciles against Form 26AS and the AIS.
+// client should deduct on professional fees, and how the money that actually
+// arrived reconciles against the annual tax statement and the AIS.
 //
 // Every amount is an integer number of paise. Nothing here touches a float.
 package advocate

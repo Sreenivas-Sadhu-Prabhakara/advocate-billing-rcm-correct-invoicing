@@ -72,6 +72,14 @@ func TestPANHintCatchesAClientTypedAsTheWrongThing(t *testing.T) {
 	if got := PANHint(Client{Kind: BusinessEntity, PAN: "AAAFM1234G"}); strings.Contains(got, "wrong") {
 		t.Errorf("a firm PAN on a business entity should not be flagged: %q", got)
 	}
+	// A proprietor has an individual's PAN and is still a business entity.
+	if got := PANHint(Client{Kind: BusinessEntity, Payer: PayerSmall, PAN: "ABCPK1234L"}); strings.Contains(got, "wrong") {
+		t.Errorf("a proprietor should not be flagged: %q", got)
+	}
+	// A company cannot be a proprietor below the turnover limits.
+	if got := PANHint(Client{Kind: BusinessEntity, Payer: PayerSmall, PAN: "AACCA1234C"}); !strings.Contains(got, "wrong") {
+		t.Errorf("a company recorded as a proprietor should be flagged: %q", got)
+	}
 	// No PAN, no hint.
 	if got := PANHint(Client{Kind: BusinessEntity}); got != "" {
 		t.Errorf("hint without a PAN = %q", got)
@@ -107,12 +115,27 @@ func TestClientValidation(t *testing.T) {
 }
 
 func TestDefaultDeductsTDSFollowsTheClientType(t *testing.T) {
-	for kind, want := range map[ClientKind]bool{
-		BusinessEntity: true, GovernmentBody: true, AdvocateClient: true,
-		PrivatePerson: false, ForeignClient: false,
+	for _, c := range []struct {
+		kind  ClientKind
+		payer Payer
+		want  bool
+		duty  TDSDuty
+	}{
+		{BusinessEntity, PayerEntity, true, DutyBound},
+		{BusinessEntity, PayerLarge, true, DutyBound},
+		{BusinessEntity, PayerSmall, false, DutyNone},
+		{BusinessEntity, PayerUnknown, true, DutyUnknown},
+		{AdvocateClient, PayerEntity, true, DutyBound},
+		{AdvocateClient, PayerSmall, false, DutyNone},
+		{GovernmentBody, PayerUnknown, true, DutyBound},
+		{PrivatePerson, PayerUnknown, false, DutyNone},
+		{ForeignClient, PayerUnknown, false, DutyUnknown},
 	} {
-		if got := DefaultDeductsTDS(kind); got != want {
-			t.Errorf("DefaultDeductsTDS(%s) = %v, want %v", kind, got, want)
+		if got := DefaultDeductsTDS(c.kind, c.payer); got != c.want {
+			t.Errorf("DefaultDeductsTDS(%s, %q) = %v, want %v", c.kind, c.payer, got, c.want)
+		}
+		if got := (Client{Kind: c.kind, Payer: c.payer}).Duty(); got != c.duty {
+			t.Errorf("Duty(%s, %q) = %q, want %q", c.kind, c.payer, got, c.duty)
 		}
 	}
 }

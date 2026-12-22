@@ -107,7 +107,7 @@ func TestBillingABusinessClientChargesNoGST(t *testing.T) {
 	rec := do(t, srv, http.MethodPut, "/api/client", map[string]any{
 		"name": "Acme Industries Private Limited", "kind": "business",
 		"prevFyTurnover": 5_00_00_000_00, "pan": "AACCA1234C", "tan": "BLRA12345B",
-		"deductsTds": true,
+		"payer": "entity", "deductsTds": true,
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT /api/client = %d: %s", rec.Code, rec.Body)
@@ -177,7 +177,7 @@ func TestReconcileOverTheAPIFindsTheMissingCredit(t *testing.T) {
 	srv, _ := newTestServer(t)
 	client := decode[advocate.Client](t, do(t, srv, http.MethodPut, "/api/client", map[string]any{
 		"name": "Acme Industries Private Limited", "kind": "business",
-		"aboveThreshold": true, "pan": "AACCA1234C", "tan": "BLRA12345B", "deductsTds": true,
+		"aboveThreshold": true, "pan": "AACCA1234C", "tan": "BLRA12345B", "payer": "entity", "deductsTds": true,
 	}))
 	bill := decode[advocate.BillStatus](t, do(t, srv, http.MethodPut, "/api/invoice", map[string]any{
 		"date": "2026-11-10", "clientId": client.ID,
@@ -190,9 +190,9 @@ func TestReconcileOverTheAPIFindsTheMissingCredit(t *testing.T) {
 		t.Fatalf("PUT /api/receipt = %d: %s", rec.Code, rec.Body)
 	}
 
-	// The 26AS, imported as a CSV, shows only ₹12,000.
+	// The tax statement, imported as a CSV, shows only ₹12,000.
 	csv := "fy,quarter,deductor_tan,deductor_name,section,amount_paid,tax_deducted\n" +
-		"2026-27,Q3,BLRA12345B,Acme Industries Private Limited,194J,200000,12000\n"
+		"2026-27,Q3,BLRA12345B,Acme Industries Private Limited,1027,200000,12000\n"
 	req := httptest.NewRequest(http.MethodPost, "/api/statement.csv?mode=replace", strings.NewReader(csv))
 	req.Header.Set("Content-Type", "text/csv")
 	rec := httptest.NewRecorder()
@@ -236,7 +236,7 @@ func TestCheckRefusesWithoutAClientAndCatchesWrongGST(t *testing.T) {
 	}
 
 	client := decode[advocate.Client](t, do(t, srv, http.MethodPut, "/api/client", map[string]any{
-		"name": "Acme", "kind": "business", "aboveThreshold": true, "deductsTds": true,
+		"name": "Acme", "kind": "business", "aboveThreshold": true, "payer": "entity", "deductsTds": true,
 	}))
 	rec := do(t, srv, http.MethodPost, "/api/check", map[string]any{
 		"clientId": client.ID, "date": "2026-11-10", "fees": 1_00_000_00,
@@ -380,7 +380,7 @@ func TestExportsAndTemplateAreServedAsCSV(t *testing.T) {
 func TestEverythingSurvivesAReopen(t *testing.T) {
 	srv, store := newTestServer(t)
 	client := decode[advocate.Client](t, do(t, srv, http.MethodPut, "/api/client", map[string]any{
-		"name": "Acme", "kind": "business", "aboveThreshold": true, "tan": "BLRA12345B", "deductsTds": true,
+		"name": "Acme", "kind": "business", "aboveThreshold": true, "tan": "BLRA12345B", "payer": "entity", "deductsTds": true,
 	}))
 	do(t, srv, http.MethodPut, "/api/invoice", map[string]any{
 		"date": "2026-11-10", "clientId": client.ID,

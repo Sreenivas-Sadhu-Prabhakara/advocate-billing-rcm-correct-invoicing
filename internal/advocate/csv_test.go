@@ -8,8 +8,8 @@ import (
 
 func TestReadStatementCSVTakesTheColumnsInAnyOrder(t *testing.T) {
 	raw := `tax_deducted,fy,deductor_name,deductor_tan,amount_paid,quarter,section
-25000.00,2026-27,Acme Industries Private Limited,BLRA12345B,"2,50,000.00",Q3,194J
-10000,2026-27,Zenith Textiles,DELZ54321C,100000,Q2,194J
+25000.00,2026-27,Acme Industries Private Limited,BLRA12345B,"2,50,000.00",Q3,1027
+10000,2026-27,Zenith Textiles,DELZ54321C,100000,Q2,1027
 `
 	rows, warnings, err := ReadStatementCSV(strings.NewReader(raw))
 	if err != nil {

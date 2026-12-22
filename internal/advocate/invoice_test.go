@@ -163,19 +163,45 @@ func TestTDSThresholdIsOnTheYearsAggregate(t *testing.T) {
 	}
 }
 
-func TestNoPANIsExplainedAndTheClientRateIsHonoured(t *testing.T) {
+// The no-PAN rate turns on the advocate's PAN, never on the client's.
+func TestNoPANGoesByTheAdvocatesPANAndTheClientRateIsHonoured(t *testing.T) {
 	p := DefaultParams()
 	client := bigBusiness()
 	client.PAN = ""
-	c := ComputeInvoice(practice(IndividualAdvocate), client, p, feeBill("2026-11-10", Rupees(1_00_000)), 0)
+	bill := feeBill("2026-11-10", Rupees(1_00_000))
+	c := ComputeInvoice(practice(IndividualAdvocate), client, p, bill, 0)
+	if text := SummariseBasis(c.TDS.Basis) + strings.Join(c.TDS.Warnings, " "); strings.Contains(text, "397(2)") || strings.Contains(text, "PAN") {
+		t.Errorf("a blank client PAN has nothing to do with the rate: %s", text)
+	}
+
+	mine := practice(IndividualAdvocate)
+	mine.PAN = ""
+	c = ComputeInvoice(mine, bigBusiness(), p, bill, 0)
+	if c.TDS.Amount != Rupees(10_000) || c.TDS.NoPANAmount != Rupees(20_000) {
+		t.Errorf("expected %s, without the PAN %s; want ₹10,000 and ₹20,000", c.TDS.Amount, c.TDS.NoPANAmount)
+	}
+	if text := strings.Join(c.Warnings, " "); !strings.Contains(text, "₹20,000.00 at 20%") || !strings.Contains(text, "₹80,000.00") {
+		t.Errorf("the bill does not say what arrives without the PAN: %s", text)
+	}
+	if !strings.Contains(SummariseBasis(c.TDS.Basis), "397(2)") {
+		t.Errorf("section 397(2) is not cited: %s", SummariseBasis(c.TDS.Basis))
+	}
+	c = ComputeInvoice(mine, bigBusiness(), p, feeBill("2026-03-31", Rupees(1_00_000)), 0)
 	if !strings.Contains(SummariseBasis(c.TDS.Basis), "206AA") {
-		t.Errorf("section 206AA is not cited where there is no PAN: %s", SummariseBasis(c.TDS.Basis))
+		t.Errorf("section 206AA is not cited for a bill under the old Act: %s", SummariseBasis(c.TDS.Basis))
+	}
+
+	// A 20% deduction on a past bill is recognised for what it is.
+	v := CheckBill(practice(IndividualAdvocate), bigBusiness(), p, CheckInput{
+		Date: "2026-11-10", Fees: Rupees(1_00_000), TDSShown: Rupees(20_000), Received: Rupees(80_000)})
+	if !strings.Contains(findingText(v.Findings), "does not have your PAN") {
+		t.Errorf("a no-PAN deduction is not recognised: %s", findingText(v.Findings))
 	}
 
 	// A lower-deduction certificate.
 	client = bigBusiness()
 	client.TDSRateBps = 200
-	c = ComputeInvoice(practice(IndividualAdvocate), client, p, feeBill("2026-11-10", Rupees(1_00_000)), 0)
+	c = ComputeInvoice(practice(IndividualAdvocate), client, p, bill, 0)
 	if c.TDS.RateBps != 200 || c.TDS.Amount != Rupees(2_000) {
 		t.Errorf("the client's own rate was not used: %s at %s", c.TDS.Amount, pct(c.TDS.RateBps))
 	}

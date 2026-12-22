@@ -28,10 +28,10 @@
   <section class="hero">
     <p class="eyebrow">Professional services · India</p>
     <h1>Bill legal work the way GST actually treats it</h1>
-    <p class="lede">Legal services to a business entity are taxable in your <em>client's</em> hands, not yours: the client pays the GST direct and your bill shows none. To anybody who is not a business entity, the same service is exempt. This tool issues the right document for each client, works out what the client should deduct under section 194J, and reconciles what arrived against your Form 26AS.</p>
+    <p class="lede">Legal services to a business entity are taxable in your <em>client's</em> hands, not yours: the client pays the GST direct and your bill shows none. To anybody who is not a business entity, the same service is exempt. This tool issues the right document for each client, works out what tax the client should deduct, and reconciles what arrived against your annual tax statement (Form 168, or Form 26AS for years up to 2025-26).</p>
     <div class="who">
       <span class="pill">Advocates, small law firms, their accountants</span>
-      <span class="pill reg">Notfn 13/2017-CT(R) Sl. 2 · Notfn 12/2017-CT(R) Sl. 45 · s. 194J</span>
+      <span class="pill reg">Notfn 13/2017-CT(R) Sl. 2 · Notfn 12/2017-CT(R) Sl. 45 · TDS s. 393(1), earlier s. 194J</span>
       <span class="pill">Runs on your machine</span>
     </div>
   </section>
@@ -40,12 +40,17 @@
     <button type="button" data-tab="clients" aria-pressed="true">Clients</button>
     <button type="button" data-tab="bills" aria-pressed="false">Bills</button>
     <button type="button" data-tab="receipts" aria-pressed="false">Receipts</button>
-    <button type="button" data-tab="recon" aria-pressed="false">26AS reconciliation</button>
+    <button type="button" data-tab="recon" aria-pressed="false">TDS reconciliation</button>
     <button type="button" data-tab="check" aria-pressed="false">Check a bill</button>
     <button type="button" data-tab="rules" aria-pressed="false">Rates &amp; rules</button>
   </nav>
 
   <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
+
+  <section class="card" id="law-notice" aria-labelledby="law-notice-title" hidden>
+    <h2 id="law-notice-title">Some of what you saved needs your decision</h2>
+    <div id="law-notice-out"></div>
+  </section>
 
   <!-- ───────── clients ───────── -->
   <section class="panel" id="panel-clients">
@@ -89,9 +94,10 @@
               <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="cl-above"> Client has confirmed it is above the threshold, without giving a figure</label></div>
             </div>
           </div>
+          <div class="field payer-only"><label for="cl-payer">Who pays, for TDS <span class="hint">An individual, proprietor or HUF deducts only if last year's turnover was above ₹1 crore from business or ₹50 lakh from a profession. Ask again each April.</span></label><select id="cl-payer"></select></div>
           <div class="row3">
             <div class="field"><label for="cl-pan">Client PAN</label><input type="text" id="cl-pan" maxlength="10" spellcheck="false"></div>
-            <div class="field"><label for="cl-tan">Client TAN <span class="hint">on every Form 16A; makes the 26AS match exact</span></label><input type="text" id="cl-tan" maxlength="10" spellcheck="false"></div>
+            <div class="field"><label for="cl-tan">Client TAN <span class="hint">on every TDS certificate (Form 131, earlier 16A); makes the match exact</span></label><input type="text" id="cl-tan" maxlength="10" spellcheck="false"></div>
             <div class="field"><label for="cl-gstin">Client GSTIN</label><input type="text" id="cl-gstin" maxlength="15" spellcheck="false"></div>
           </div>
           <div class="row2">
@@ -187,7 +193,7 @@
   <section class="panel" id="panel-receipts" hidden>
     <section class="card">
       <h2>Record what arrived</h2>
-      <p class="hint">Two figures, not one: the credit in your bank, and the deduction the client says it made. The second is what you will look for in your 26AS.</p>
+      <p class="hint">Two figures, not one: the credit in your bank, and the deduction the client says it made. The second is what you will look for in your annual tax statement.</p>
       <form id="receipt-form" novalidate>
         <input type="hidden" id="rc-id">
         <div class="row3">
@@ -221,7 +227,7 @@
   <!-- ───────── reconciliation ───────── -->
   <section class="panel" id="panel-recon" hidden>
     <section class="card">
-      <h2>Books against receipts against Form 26AS</h2>
+      <h2>Books against receipts against your tax statement</h2>
       <div class="row3">
         <div class="field"><label for="rec-fy">Financial year</label><select id="rec-fy"></select></div>
         <div class="field"><label>&nbsp;</label><a class="btn ghost" id="rec-csv" href="api/reconcile.csv" download="tds-reconciliation.csv">Download as CSV</a></div>
@@ -231,30 +237,31 @@
     </section>
 
     <section class="card">
-      <h2>Your 26AS or AIS lines</h2>
+      <h2>Your tax statement or AIS lines</h2>
+      <p class="hint">The annual tax statement is Form 168 from 2026-27, and Form 26AS for years up to 2025-26.</p>
       <p class="hint" id="import-cols"></p>
       <div class="row3">
         <div class="field"><label for="import-file">Import a CSV</label><input type="file" id="import-file" accept=".csv,text/csv"></div>
         <div class="field"><label for="import-mode">How to import</label>
-          <select id="import-mode"><option value="replace">Replace every line (a fresh 26AS download)</option><option value="merge">Add to what is already here</option></select>
+          <select id="import-mode"><option value="replace">Replace every line (a fresh statement download)</option><option value="merge">Add to what is already here</option></select>
         </div>
-        <div class="field"><label>&nbsp;</label><a class="btn ghost" href="api/statement-template.csv" download="26as-import-template.csv">Download the template</a></div>
+        <div class="field"><label>&nbsp;</label><a class="btn ghost" href="api/statement-template.csv" download="tax-statement-import-template.csv">Download the template</a></div>
       </div>
       <div class="btnrow"><button class="btn primary" type="button" id="import-run">Import</button></div>
       <div id="import-report"></div>
 
-      <h3 class="sub">Or type a line from a Form 16A</h3>
+      <h3 class="sub">Or type a line from a TDS certificate (Form 131, earlier Form 16A)</h3>
       <form id="statement-form" novalidate>
         <input type="hidden" id="st-id">
         <div class="row3">
           <div class="field"><label for="st-fy">Financial year</label><input type="text" id="st-fy" placeholder="2026-27" spellcheck="false"></div>
-          <div class="field"><label for="st-quarter">Quarter</label><select id="st-quarter"><option value="">whole year</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></div>
-          <div class="field"><label for="st-source">Source</label><select id="st-source"><option value="26AS">Form 26AS</option><option value="AIS">AIS</option></select></div>
+          <div class="field"><label for="st-quarter">Quarter</label><select id="st-quarter"><option value="">whole year</option><option value="Q1">Q1</option><option value="Q2">Q2</option><option value="Q3">Q3</option><option value="Q4">Q4</option></select></div>
+          <div class="field"><label for="st-source">Source</label><select id="st-source"><option value="26AS">Tax statement (Form 168 or 26AS)</option><option value="AIS">AIS</option></select></div>
         </div>
         <div class="row3">
           <div class="field"><label for="st-tan">Deductor TAN</label><input type="text" id="st-tan" maxlength="10" spellcheck="false"></div>
           <div class="field"><label for="st-name">Deductor name</label><input type="text" id="st-name"></div>
-          <div class="field"><label for="st-section">Section</label><input type="text" id="st-section" placeholder="194J" spellcheck="false"></div>
+          <div class="field"><label for="st-section">Section or payment code <span class="hint">as printed</span></label><input type="text" id="st-section" placeholder="1027, or 194J before April 2026" spellcheck="false"></div>
         </div>
         <div class="row3">
           <div class="field"><label for="st-paid">Amount paid or credited</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="st-paid" inputmode="decimal"></div></div>
@@ -272,7 +279,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="empty" id="statement-empty">No statement lines yet. Import your 26AS, or type one from a Form 16A.</p>
+      <p class="empty" id="statement-empty">No statement lines yet. Import your tax statement, or type one from a TDS certificate.</p>
     </section>
   </section>
 
@@ -315,12 +322,12 @@
         <div class="row3">
           <div class="field"><label for="pa-gst">GST rate on legal services <span class="hint">%</span></label><input type="text" id="pa-gst" inputmode="decimal"></div>
           <div class="field"><label for="pa-small">Small-business threshold <span class="hint">lower in some States</span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="pa-small" inputmode="decimal"></div></div>
-          <div class="field"><label for="pa-section">TDS section on the bill</label><input type="text" id="pa-section" spellcheck="false"></div>
+          <div class="field"><label for="pa-section">TDS section on the bill <span class="hint">blank follows the bill date</span></label><input type="text" id="pa-section" spellcheck="false"></div>
         </div>
         <div class="row3">
           <div class="field"><label for="pa-tds">TDS rate <span class="hint">%</span></label><input type="text" id="pa-tds" inputmode="decimal"></div>
-          <div class="field"><label for="pa-nopan">Rate where your PAN is not given <span class="hint">% — s. 206AA</span></label><input type="text" id="pa-nopan" inputmode="decimal"></div>
-          <div class="field"><label for="pa-threshold">Section 194J limit for the year</label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="pa-threshold" inputmode="decimal"></div></div>
+          <div class="field"><label for="pa-nopan">Rate where your PAN is not given <span class="hint">% — s. 397(2), earlier s. 206AA</span></label><input type="text" id="pa-nopan" inputmode="decimal"></div>
+          <div class="field"><label for="pa-threshold">TDS limit for the year <span class="hint">blank follows the bill date</span></label><div class="inp has-pre"><span class="pre">₹</span><input type="text" id="pa-threshold" inputmode="decimal"></div></div>
         </div>
         <label class="check"><input type="checkbox" id="pa-round"> Round the expected deduction to the whole rupee</label>
         <label class="check"><input type="checkbox" id="pa-disb"> My clients deduct on the gross, including disbursements</label>
@@ -340,8 +347,14 @@
     </section>
 
     <section class="card">
+      <h2>The TDS law the tool uses, by bill date</h2>
+      <p class="hint">The law goes by the date the client credits your fee in its books or pays it, whichever is earlier. The tool uses the bill date for that. Checked on 22 December 2026 — check current rules.</p>
+      <div id="law-table"></div>
+    </section>
+
+    <section class="card">
       <h2>Where your data lives</h2>
-      <p class="hint">One JSON file, readable only by your user account, written atomically so an interrupted save cannot corrupt it. Back it up by copying it. This tool makes no network request of any kind: it files nothing on the GST portal and reads nothing from the income-tax portal — you download your own 26AS and import it.</p>
+      <p class="hint">One JSON file, readable only by your user account, written atomically so an interrupted save cannot corrupt it. Back it up by copying it. This tool makes no network request of any kind: it files nothing on the GST portal and reads nothing from the income-tax portal — you download your own tax statement and import it.</p>
       <pre tabindex="0" id="data-file-full"></pre>
     </section>
   </section>

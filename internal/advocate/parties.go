@@ -127,6 +127,44 @@ func (k ClientKind) Label() string {
 	}
 }
 
+// Payer is what the client is for income tax, which is a different question
+// from what it is for GST: a small proprietor is a business entity, and yet
+// has no duty to deduct.
+type Payer string
+
+const (
+	// PayerUnknown — not recorded. Clients saved before the tool asked.
+	PayerUnknown Payer = ""
+	// PayerEntity — anybody but an individual or HUF: always deducts.
+	PayerEntity Payer = "entity"
+	// PayerLarge — an individual or HUF above the turnover limits: deducts.
+	PayerLarge Payer = "large"
+	// PayerSmall — an individual or HUF not above them: does not deduct.
+	PayerSmall Payer = "small"
+)
+
+// ParsePayer reads what the client is for income tax.
+func ParsePayer(raw string) (Payer, error) {
+	switch p := Payer(strings.ToLower(strings.TrimSpace(raw))); p {
+	case PayerUnknown, PayerEntity, PayerLarge, PayerSmall:
+		return p, nil
+	}
+	return "", fmt.Errorf("%q is not a payer type: use entity, large or small", raw)
+}
+
+// Label describes a Payer in the words the interface uses.
+func (p Payer) Label() string {
+	switch p {
+	case PayerEntity:
+		return "company, firm or other body — deducts"
+	case PayerLarge:
+		return "above the limit: individual or HUF — deducts"
+	case PayerSmall:
+		return "below the limit: individual or HUF — no TDS"
+	}
+	return "not recorded — choose one"
+}
+
 // Client is one client in the book.
 type Client struct {
 	ID   string     `json:"id"`
@@ -142,12 +180,14 @@ type Client struct {
 	AboveThreshold bool   `json:"aboveThreshold"`
 	GSTIN          string `json:"gstin"`
 	PAN            string `json:"pan"`
-	// TAN of the deductor, as it appears in Form 26AS. This is the key the
+	// TAN of the deductor, as it appears in the annual tax statement. This is the key the
 	// reconciliation matches on, so it is worth asking for.
 	TAN string `json:"tan"`
-	// Does this client deduct TDS? An individual or HUF paying for a personal
-	// matter does not. A company, firm or audited business does. Defaults
-	// follow the client type and are editable per client.
+	// Payer is asked of a business or an advocate, because an individual or HUF
+	// has to deduct only above a turnover of its own.
+	Payer Payer `json:"payer,omitempty"`
+	// Does this client deduct TDS? The default follows the client type and the
+	// payer type, and is editable per client.
 	DeductsTDS bool `json:"deductsTds"`
 	// The client has a lower-deduction certificate or deducts at a rate of its
 	// own. Zero means use the rate in Params.
@@ -259,7 +299,11 @@ func PANHint(c Client) string {
 		return ""
 	}
 	odd := (c.Kind == PrivatePerson && pan[3] != 'P' && pan[3] != 'H') ||
-		(c.Kind == BusinessEntity && pan[3] == 'P')
+		(c.Kind == BusinessEntity && pan[3] == 'P' && c.Payer != PayerSmall && c.Payer != PayerLarge)
+	person := pan[3] == 'P' || pan[3] == 'H'
+	if c.asksPayer() && ((c.Payer == PayerEntity && person) || ((c.Payer == PayerSmall || c.Payer == PayerLarge) && !person)) {
+		return fmt.Sprintf("The PAN says %s, but for TDS this client is recorded as: %s. One of the two is wrong, and it changes whether tax is deducted.", what, c.Payer.Label())
+	}
 	if odd {
 		return fmt.Sprintf("The PAN says %s, but this client is recorded as %s. One of the two is wrong, and it changes who pays the GST.", what, c.Kind.Label())
 	}
@@ -311,16 +355,44 @@ func (p Practice) Validate() error {
 	return nil
 }
 
-// DefaultDeductsTDS is what the tool assumes for a new client of this kind. An
-// individual or HUF paying for a personal matter is not required to deduct
-// under s. 194J; a company, firm or audited business is.
-func DefaultDeductsTDS(kind ClientKind) bool {
+// DefaultDeductsTDS is what the tool assumes for a new client. An individual
+// or HUF is not required to deduct for a personal matter, nor where last
+// year's turnover was not above smallPayerLimits; everybody else is.
+func DefaultDeductsTDS(kind ClientKind, payer Payer) bool {
 	switch kind {
-	case BusinessEntity, GovernmentBody, AdvocateClient:
+	case BusinessEntity, AdvocateClient:
+		return payer != PayerSmall
+	case GovernmentBody:
 		return true
 	default:
 		return false
 	}
+}
+
+// asksPayer reports whether the payer type matters: a private person never
+// has to deduct and a government body always does.
+func (c Client) asksPayer() bool { return c.Kind == BusinessEntity || c.Kind == AdvocateClient }
+
+// TDSDuty is whether the law obliges a client to deduct.
+type TDSDuty string
+
+const (
+	DutyBound   TDSDuty = "bound"
+	DutyNone    TDSDuty = "none"
+	DutyUnknown TDSDuty = "unknown"
+)
+
+// Duty works the duty out from the client type and the payer type.
+func (c Client) Duty() TDSDuty {
+	switch {
+	case c.Kind == GovernmentBody:
+		return DutyBound
+	case c.Kind == PrivatePerson, c.asksPayer() && c.Payer == PayerSmall:
+		return DutyNone
+	case c.asksPayer() && c.Payer != PayerUnknown:
+		return DutyBound
+	}
+	return DutyUnknown
 }
 
 // Normalise tidies a client and fills the defaults.
@@ -335,6 +407,11 @@ func (c *Client) Normalise() {
 	} else {
 		c.Kind = PrivatePerson
 	}
+	if payer, err := ParsePayer(string(c.Payer)); err == nil && c.asksPayer() {
+		c.Payer = payer
+	} else if err == nil {
+		c.Payer = PayerUnknown
+	}
 }
 
 // Validate refuses a client the rules cannot work with.
@@ -343,6 +420,9 @@ func (c Client) Validate() error {
 		return fmt.Errorf("a client needs a name")
 	}
 	if _, err := ParseClientKind(string(c.Kind)); err != nil {
+		return err
+	}
+	if _, err := ParsePayer(string(c.Payer)); err != nil {
 		return err
 	}
 	if _, err := CheckGSTIN(c.GSTIN); err != nil {

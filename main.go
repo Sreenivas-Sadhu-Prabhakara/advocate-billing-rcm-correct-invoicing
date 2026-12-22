@@ -7,12 +7,12 @@
 // Supplied to anybody who is not a business entity, or to a small one, the
 // same service is exempt and nobody pays. Advocates routinely bill the wrong
 // way round — adding 18% they then owe, or being paid 18% less than they
-// expected — and separately have to chase the tax their clients deduct under
-// section 194J but do not always deposit.
+// expected — and separately have to chase the tax their clients deduct from
+// their fees but do not always deposit.
 //
 // This tool issues the right document for each client, works out what the
-// client should deduct, and reconciles what arrived against Form 26AS and the
-// AIS.
+// client should deduct, and reconciles what arrived against the annual tax
+// statement (Form 168, or Form 26AS for years up to 2025-26) and the AIS.
 //
 // It is one binary with no dependencies outside the Go standard library. It
 // serves a small web interface on the loopback address and stores everything

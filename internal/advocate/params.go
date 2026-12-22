@@ -68,17 +68,20 @@ type Params struct {
 	// threshold: ₹20 lakh, and ₹10 lakh in some special category States.
 	// Editable — check current rules.
 	SmallBusinessThreshold Paise `json:"smallBusinessThreshold"`
-	// TDS rate on fees for professional services under s. 194J. 10%.
+	// TDS rate on fees for professional services. 10% under s. 194J of the
+	// 1961 Act and under s. 393(1) of the 2025 Act alike.
 	TDSRateBps int `json:"tdsRateBps"`
 	// Rate the client must deduct at where the advocate's PAN is not
-	// available: the higher of the specified rate and 20%, under s. 206AA.
+	// available: the higher of the specified rate and 20%, under s. 206AA,
+	// now s. 397(2).
 	TDSNoPANRateBps int `json:"tdsNoPanRateBps"`
-	// No deduction under s. 194J until the aggregate credited or paid to the
-	// same payee in the financial year exceeds this. ₹30,000 for many years;
-	// raised later. The tool ships with ₹50,000 — set it to the limit for the
-	// year you are billing. Editable — check current rules.
+	// No deduction until the aggregate credited or paid to the same payee in
+	// the financial year exceeds the limit. Zero, the default, takes the limit
+	// for the bill's date from tdsLaws. A figure here overrides that for every
+	// bill; files saved before the limit was dated all carry one.
 	TDS194JThreshold Paise `json:"tds194jThreshold"`
-	// Section quoted on the invoice's TDS note.
+	// Section quoted on the invoice's TDS note. Empty, the default, takes the
+	// section for the bill's date from tdsLaws; text here overrides it.
 	TDSSection string `json:"tdsSection"`
 	// Does the client deduct TDS on a pure-agent reimbursement (court fee,
 	// stamp paper, filing fee) recovered at cost? Not fees for professional
@@ -112,8 +115,6 @@ func DefaultParams() Params {
 		SmallBusinessThreshold: Rupees(20_00_000),
 		TDSRateBps:             1000,
 		TDSNoPANRateBps:        2000,
-		TDS194JThreshold:       Rupees(50_000),
-		TDSSection:             "194J",
 		TDSOnDisbursements:     false,
 		GovernmentClient:       OptionAsk,
 		SeniorToAdvocate:       OptionAsk,
@@ -136,12 +137,7 @@ func (p *Params) Normalise() {
 	if p.TDSNoPANRateBps == 0 {
 		p.TDSNoPANRateBps = DefaultParams().TDSNoPANRateBps
 	}
-	if p.TDS194JThreshold == 0 {
-		p.TDS194JThreshold = DefaultParams().TDS194JThreshold
-	}
-	if strings.TrimSpace(p.TDSSection) == "" {
-		p.TDSSection = DefaultParams().TDSSection
-	}
+	p.TDSSection = strings.TrimSpace(p.TDSSection)
 	for _, slot := range []*Option{&p.GovernmentClient, &p.SeniorToAdvocate, &p.ForeignClient} {
 		if parsed, err := ParseOption(string(*slot)); err == nil {
 			*slot = parsed
@@ -165,16 +161,11 @@ func (p Params) Validate() error {
 			return fmt.Errorf("the %s must be between 0%% and 40%%", name)
 		}
 	}
-	for name, v := range map[string]Paise{
-		"small-business threshold": p.SmallBusinessThreshold,
-		"section 194J threshold":   p.TDS194JThreshold,
-	} {
-		if v <= 0 || v > MaxEntry {
-			return fmt.Errorf("the %s must be a positive amount", name)
-		}
+	if p.SmallBusinessThreshold <= 0 || p.SmallBusinessThreshold > MaxEntry {
+		return errors.New("the small-business threshold must be a positive amount")
 	}
-	if strings.TrimSpace(p.TDSSection) == "" {
-		return errors.New("name the TDS section the client quotes, for example 194J")
+	if p.TDS194JThreshold < 0 || p.TDS194JThreshold > MaxEntry {
+		return errors.New("the TDS limit must be a positive amount, or blank for the limit of the bill's date")
 	}
 	for name, o := range map[string]Option{
 		"government client": p.GovernmentClient, "senior advocate to an advocate": p.SeniorToAdvocate,

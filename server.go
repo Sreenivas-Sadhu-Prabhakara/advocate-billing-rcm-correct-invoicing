@@ -12,7 +12,7 @@ import (
 )
 
 // maxBodyBytes caps every request body. The interface never sends anything
-// large, and a 26AS extract of a few hundred lines is well inside this.
+// large, and a tax statement extract of a few hundred lines is well inside this.
 const maxBodyBytes = 4 << 20 // 4 MiB
 
 // Server wires the local web interface and the JSON API over one Store.
@@ -74,6 +74,13 @@ type labelled struct {
 	Label string `json:"label"`
 }
 
+// payerInfo carries whether a client of this payer type deducts, so the form
+// can tick the box the way the domain would.
+type payerInfo struct {
+	labelled
+	Deducts bool `json:"deducts"`
+}
+
 type defaultsInfo struct {
 	Params        advocate.Params `json:"params"`
 	ClientKinds   []labelled      `json:"clientKinds"`
@@ -81,6 +88,9 @@ type defaultsInfo struct {
 	LineKinds     []labelled      `json:"lineKinds"`
 	Options       []labelled      `json:"options"`
 	StatementCols []string        `json:"statementColumns"`
+	Payers        []payerInfo     `json:"payers"`
+	// TDSLaws is the dated table behind the limit, section and form names.
+	TDSLaws []advocate.TDSLaw `json:"tdsLaws"`
 }
 
 type stateResponse struct {
@@ -98,6 +108,8 @@ type stateResponse struct {
 	Settled      bool                    `json:"settled"`
 	Defaults     defaultsInfo            `json:"defaults"`
 	PANHints     map[string]string       `json:"panHints"`
+	// Outdated names saved figures the law no longer supports for some dates.
+	Outdated advocate.OutdatedSettings `json:"outdated"`
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +125,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		Defaults: defaultsInfo{
 			Params:        advocate.DefaultParams(),
 			StatementCols: advocate.StatementColumns(),
+			TDSLaws:       advocate.TDSLaws(),
 		},
 	}
 	for _, kind := range []advocate.ClientKind{
@@ -120,6 +133,12 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		advocate.GovernmentBody, advocate.ForeignClient,
 	} {
 		out.Defaults.ClientKinds = append(out.Defaults.ClientKinds, labelled{string(kind), kind.Label()})
+	}
+	for _, payer := range []advocate.Payer{
+		advocate.PayerUnknown, advocate.PayerEntity, advocate.PayerLarge, advocate.PayerSmall,
+	} {
+		out.Defaults.Payers = append(out.Defaults.Payers, payerInfo{
+			labelled{string(payer), payer.Label()}, advocate.DefaultDeductsTDS(advocate.BusinessEntity, payer)})
 	}
 	for _, standing := range []advocate.Standing{
 		advocate.IndividualAdvocate, advocate.SeniorAdvocate, advocate.FirmOfAdvocates,
@@ -145,6 +164,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		out.Years = book.FinancialYears()
 		out.Registration = advocate.NeedRegistration(book.Practice, book.Params)
 		out.Settled = book.Params.Settled()
+		out.Outdated = book.Outdated()
 		for _, client := range book.Clients {
 			if hint := advocate.PANHint(client); hint != "" {
 				out.PANHints[client.ID] = hint
@@ -307,7 +327,7 @@ func (s *Server) handleReconcileCSV(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleStatementTemplate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="26as-import-template.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="tax-statement-import-template.csv"`)
 	_ = advocate.WriteStatementTemplateCSV(w)
 }
 
@@ -515,7 +535,7 @@ func (s *Server) handleImportStatement(w http.ResponseWriter, r *http.Request) {
 
 	mode := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("mode")))
 	if mode == "" {
-		mode = "replace" // a 26AS download is reissued whole, not edited
+		mode = "replace" // a statement download is reissued whole, not edited
 	}
 	out := importResponse{Mode: mode, Warnings: warnings}
 	if out.Warnings == nil {

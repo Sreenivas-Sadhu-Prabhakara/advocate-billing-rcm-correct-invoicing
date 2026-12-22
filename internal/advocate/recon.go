@@ -17,7 +17,7 @@ type BillStatus struct {
 	Settled bool  `json:"settled"`
 	// PaidGross is true where the client paid the whole bill without
 	// deducting anything, although a deduction was due. The tax is then the
-	// advocate's own to pay, and nothing will ever appear in the 26AS.
+	// advocate's own to pay, and nothing will ever appear in the tax statement.
 	PaidGross bool      `json:"paidGross"`
 	Diagnosis []Finding `json:"diagnosis"`
 }
@@ -27,12 +27,16 @@ type BillStatus struct {
 func (r *Register) Bills() []BillStatus {
 	received := map[string]Paise{}
 	withheld := map[string]Paise{}
+	firstPaid := map[string]string{}
 	for _, rec := range r.Receipts {
 		if rec.InvoiceID == "" {
 			continue
 		}
 		received[rec.InvoiceID] += rec.Amount
 		withheld[rec.InvoiceID] += rec.TDSWithheld
+		if first, ok := firstPaid[rec.InvoiceID]; !ok || rec.Date < first {
+			firstPaid[rec.InvoiceID] = rec.Date
+		}
 	}
 
 	priced := r.Priced()
@@ -44,6 +48,7 @@ func (r *Register) Bills() []BillStatus {
 			TDSWithheld: withheld[computed.InvoiceID],
 			Diagnosis:   []Finding{},
 		}
+		law := LawOn(computed.Date)
 		b.Balance = computed.NetReceivable - b.Received
 		// A client that deducted more or less than expected changes what
 		// should arrive, so the balance follows what it actually withheld once
@@ -59,10 +64,14 @@ func (r *Register) Bills() []BillStatus {
 			b.Diagnosis = append(b.Diagnosis, Finding{"warn",
 				fmt.Sprintf("Nothing received yet. Expect %s: the bill of %s less %s deducted under section %s.",
 					computed.NetReceivable, computed.InvoiceTotal, computed.TDS.Amount, computed.TDS.Section), ""})
+		case b.PaidGross && computed.TDS.Duty != DutyBound:
+			b.Diagnosis = append(b.Diagnosis, Finding{"warn",
+				fmt.Sprintf("Paid gross: %s arrived against a bill of %s, with no deduction. No credit will appear in your %s for this bill, so the tax is yours to pay as advance tax. An individual, proprietor or HUF with last year's turnover not above %s does not have to deduct, and has done nothing wrong. Record who pays in the client's details before you raise it with the client.", b.Received, computed.InvoiceTotal, law.Statement, smallPayerLimits),
+				law.Rule(law.PayerRule)})
 		case b.PaidGross:
 			b.Diagnosis = append(b.Diagnosis, Finding{"warn",
-				fmt.Sprintf("Paid gross: %s arrived against a bill of %s, with no deduction, although %s was due. No credit will appear in your 26AS for this bill, so the tax is yours to pay as advance tax. Tell the client — it has a liability of its own for failing to deduct.", b.Received, computed.InvoiceTotal, computed.TDS.Amount),
-				"Income-tax Act 1961, ss. 194J, 201"})
+				fmt.Sprintf("Paid gross: %s arrived against a bill of %s, with no deduction, although %s was due. No credit will appear in your %s for this bill, so the tax is yours to pay as advance tax. Tell the client — it has a liability of its own for failing to deduct.", b.Received, computed.InvoiceTotal, computed.TDS.Amount, law.Statement),
+				law.Rule(law.Section) + "; s. " + law.DefaultSection})
 		case b.Balance > 0:
 			b.Diagnosis = append(b.Diagnosis, Finding{"warn",
 				fmt.Sprintf("%s still outstanding against this bill.", b.Balance), ""})
@@ -76,8 +85,13 @@ func (r *Register) Bills() []BillStatus {
 
 		if b.TDSWithheld > 0 && (b.TDSWithheld-computed.TDS.Amount).Abs() > Rupees(1) {
 			b.Diagnosis = append(b.Diagnosis, Finding{"warn",
-				fmt.Sprintf("The client withheld %s; the tool expected %s. Ask for the Form 16A: whatever was withheld has to show up in your 26AS, and only the figure actually deposited is a credit you can claim.", b.TDSWithheld, computed.TDS.Amount),
-				"Income-tax Act 1961, s. 203"})
+				fmt.Sprintf("The client withheld %s; the tool expected %s. Ask for the %s: whatever was withheld has to show up in your %s, and only the figure actually deposited is a credit you can claim.", b.TDSWithheld, computed.TDS.Amount, law.Certificate, law.Statement),
+				law.Rule(law.CertificateSection)})
+		}
+		if paidOn, ok := firstPaid[computed.InvoiceID]; ok && computed.TDS.Applies {
+			if note, crossed := lawCrossing(computed.Date, paidOn); crossed {
+				b.Diagnosis = append(b.Diagnosis, note)
+			}
 		}
 		if computed.GSTClientPays > 0 {
 			b.Diagnosis = append(b.Diagnosis, Finding{"ok",
@@ -87,6 +101,24 @@ func (r *Register) Bills() []BillStatus {
 		out = append(out, b)
 	}
 	return out
+}
+
+// lawCrossing warns where the bill and the first money against it fall either
+// side of 1 April 2026. The Act that governs is the one in force at the earlier
+// of credit in the client's books and payment, and the tool only knows the bill
+// date and the payment date.
+func lawCrossing(billed, paid string) (Finding, bool) {
+	at, first := LawOn(billed), LawOn(paid)
+	if at.Act == first.Act {
+		return Finding{}, false
+	}
+	text := fmt.Sprintf("This bill is dated %s, and the tool has used the law of that date. The first money came on %s, under the %s. ", billed, paid, first.Act)
+	if paid < billed {
+		text += fmt.Sprintf("The payment came first, so the client should have deducted under section %s, with %s as the certificate and the credit in %s.", first.Quote(), first.Certificate, first.Statement)
+	} else {
+		text += fmt.Sprintf("If the client had not credited your fee in its books before then, the deduction belongs under section %s, with %s as the certificate and the credit in %s for the later year.", first.Quote(), first.Certificate, first.Statement)
+	}
+	return Finding{"warn", text, first.Rule(first.Section)}, true
 }
 
 // ClientYear is one client's year: what was billed, what arrived, what was
@@ -107,11 +139,13 @@ type ClientYear struct {
 	// charge on your bills. It never passes through your hands.
 	GSTClientPays Paise `json:"gstClientPays"`
 	Received      Paise `json:"received"`
-	// ExpectedTDS is what section 194J calls for on the year's fees.
-	ExpectedTDS Paise `json:"expectedTds"`
+	// ExpectedTDS is what the law calls for on the year's fees, and Duty
+	// whether it obliges this client at all.
+	ExpectedTDS Paise   `json:"expectedTds"`
+	Duty        TDSDuty `json:"duty"`
 	// WithheldTDS is what the client told you it deducted, from your receipts.
 	WithheldTDS Paise `json:"withheldTds"`
-	// StatementTDS is the credit that has actually reached your 26AS or AIS.
+	// StatementTDS is the credit that has actually reached your tax statement or AIS.
 	StatementTDS Paise `json:"statementTds"`
 	// StatementPaid is the amount the statement says this deductor paid you.
 	StatementPaid Paise `json:"statementPaid"`
@@ -127,8 +161,10 @@ type ClientYear struct {
 // Reconciliation is a financial year, client by client, with the statement
 // lines that could not be matched to anybody.
 type Reconciliation struct {
-	FY      string       `json:"fy"`
-	Clients []ClientYear `json:"clients"`
+	FY string `json:"fy"`
+	// StatementForm is the form number of the annual tax statement that year.
+	StatementForm string       `json:"statementForm"`
+	Clients       []ClientYear `json:"clients"`
 	// Unmatched are statement lines whose deductor matches no client. Each one
 	// is income somebody reported paying you.
 	Unmatched []StatementRow `json:"unmatched"`
@@ -137,9 +173,10 @@ type Reconciliation struct {
 }
 
 // Reconcile builds the year's reconciliation: the books against the receipts
-// against Form 26AS.
+// against the annual tax statement.
 func (r *Register) Reconcile(fy string) Reconciliation {
-	out := Reconciliation{FY: fy, Clients: []ClientYear{}, Unmatched: []StatementRow{}, Notes: []Finding{}}
+	law := LawForFY(fy)
+	out := Reconciliation{FY: fy, StatementForm: law.Statement, Clients: []ClientYear{}, Unmatched: []StatementRow{}, Notes: []Finding{}}
 	out.Totals.FY = fy
 	out.Totals.ClientName = "All clients"
 
@@ -156,7 +193,7 @@ func (r *Register) Reconcile(fy string) Reconciliation {
 		}
 		row := &ClientYear{
 			ClientID: id, ClientName: name, Kind: string(client.Kind), FY: fy,
-			TAN: client.TAN, Findings: []Finding{},
+			TAN: client.TAN, Duty: client.Duty(), Findings: []Finding{},
 		}
 		byClient[id] = row
 		order = append(order, id)
@@ -219,7 +256,7 @@ func (r *Register) Reconcile(fy string) Reconciliation {
 		if row.MissingCredit < 0 {
 			row.MissingCredit = 0
 		}
-		diagnose(row)
+		diagnose(row, law)
 		out.Clients = append(out.Clients, *row)
 
 		out.Totals.Bills += row.Bills
@@ -250,8 +287,8 @@ func (r *Register) Reconcile(fy string) Reconciliation {
 	}
 	if out.Totals.MissingCredit > 0 {
 		out.Notes = append(out.Notes, Finding{"bad",
-			fmt.Sprintf("%s was deducted from your fees in %s but has not appeared as a credit in your 26AS or AIS. Until it does you cannot claim it against your own tax. Chase each client below for its Form 16A and the challan details.", out.Totals.MissingCredit, fy),
-			"Income-tax Act 1961, ss. 199, 203; Income-tax Rules 1962, r. 37BA"})
+			fmt.Sprintf("%s was deducted from your fees in %s but has not appeared as a credit in your %s or AIS. Until it does you cannot claim it against your own tax. Chase each client below for its %s and the challan details.", out.Totals.MissingCredit, fy, law.Statement, law.Certificate),
+			law.Act + ", " + law.CreditRule + "; s. " + law.CertificateSection})
 	}
 	if len(out.Unmatched) > 0 {
 		var sum Paise
@@ -349,32 +386,34 @@ func simplifyName(raw string) string {
 
 // diagnose writes the findings for one client's year. The order matters: the
 // first thing an advocate should read is the money that is missing.
-func diagnose(row *ClientYear) {
+func diagnose(row *ClientYear, law TDSLaw) {
 	if row.MissingCredit > 0 {
 		switch {
 		case row.StatementRows == 0:
 			row.Findings = append(row.Findings, Finding{"bad",
-				fmt.Sprintf("%s was deducted from your fees and nothing at all appears in your 26AS for this client. Either the statement has not been filed for the quarter yet, or your PAN was quoted wrongly. Ask for the Form 16A: it carries the challan number and the PAN the client used.", row.WithheldTDS),
-				"Income-tax Act 1961, s. 203; Income-tax Rules 1962, r. 31"})
+				fmt.Sprintf("%s was deducted from your fees and nothing at all appears in your %s for this client. Either the statement has not been filed for the quarter yet, or your PAN was quoted wrongly. Ask for the %s: it carries the challan number and the PAN the client used.", row.WithheldTDS, law.Statement, law.Certificate),
+				law.Rule(law.CertificateSection)})
 		default:
 			row.Findings = append(row.Findings, Finding{"bad",
 				fmt.Sprintf("Deducted %s, credited %s: %s is missing. Tax deducted but not deposited is not a credit you can claim, so this is money out of your pocket until the client fixes it.", row.WithheldTDS, row.StatementTDS, row.MissingCredit),
-				"Income-tax Act 1961, ss. 199, 201; Income-tax Rules 1962, r. 37BA"})
+				law.Act + ", " + law.CreditRule + "; s. " + law.DefaultSection})
 		}
 	}
 	if row.StatementTDS > row.WithheldTDS {
 		row.Findings = append(row.Findings, Finding{"warn",
-			fmt.Sprintf("Your 26AS shows %s of credit from this client against the %s your receipts record. Either a payment is not in your book, or the client has reported a deduction on money it has not paid you. Reconcile before you claim the extra.", row.StatementTDS, row.WithheldTDS), ""})
+			fmt.Sprintf("Your %s shows %s of credit from this client against the %s your receipts record. Either a payment is not in your book, or the client has reported a deduction on money it has not paid you. Reconcile before you claim the extra.", law.Statement, row.StatementTDS, row.WithheldTDS), ""})
 	}
 	if row.ExpectedTDS > 0 && row.WithheldTDS == 0 && row.Received > 0 {
-		row.Findings = append(row.Findings, Finding{"warn",
-			fmt.Sprintf("%s should have been deducted on the year's fees but your receipts record no deduction at all. If the client paid you gross, the tax is yours to pay as advance tax and no credit will appear.", row.ExpectedTDS),
-			"Income-tax Act 1961, s. 194J"})
+		text := fmt.Sprintf("%s should have been deducted on the year's fees but your receipts record no deduction at all. If the client paid you gross, the tax is yours to pay as advance tax and no credit will appear.", row.ExpectedTDS)
+		if row.Duty != DutyBound {
+			text = fmt.Sprintf("The tool expected %s to be deducted, but your receipts record no deduction at all. An individual, proprietor or HUF with last year's turnover not above %s does not have to deduct: record who pays in the client's details. If nothing was deducted, the tax is yours to pay as advance tax.", row.ExpectedTDS, smallPayerLimits)
+		}
+		row.Findings = append(row.Findings, Finding{"warn", text, law.Rule(law.Section)})
 	}
 	if row.WithheldTDS > 0 && (row.WithheldTDS-row.ExpectedTDS).Abs() > Rupees(10) {
 		row.Findings = append(row.Findings, Finding{"warn",
 			fmt.Sprintf("The year's deductions come to %s against %s expected under the section. Check whether the client deducted on the gross bill including disbursements, or at a rate of its own.", row.WithheldTDS, row.ExpectedTDS),
-			"Income-tax Act 1961, s. 194J"})
+			law.Rule(law.Section)})
 	}
 	if row.StatementPaid > 0 && (row.StatementPaid-row.Fees).Abs() > Rupees(100) {
 		row.Findings = append(row.Findings, Finding{"warn",
@@ -386,9 +425,9 @@ func diagnose(row *ClientYear) {
 	}
 	if row.TAN == "" && row.ExpectedTDS > 0 {
 		row.Findings = append(row.Findings, Finding{"warn",
-			"No TAN is recorded for this client, so its 26AS lines can only be matched by name. Ask for the TAN: it is on every Form 16A and it makes the reconciliation exact.", ""})
+			fmt.Sprintf("No TAN is recorded for this client, so its %s lines can only be matched by name. Ask for the TAN: it is on every %s and it makes the reconciliation exact.", law.Statement, law.Certificate), ""})
 	}
 	if len(row.Findings) == 0 {
-		row.Findings = append(row.Findings, Finding{"ok", "Books, receipts and 26AS agree.", ""})
+		row.Findings = append(row.Findings, Finding{"ok", "Books, receipts and " + law.Statement + " agree.", ""})
 	}
 }

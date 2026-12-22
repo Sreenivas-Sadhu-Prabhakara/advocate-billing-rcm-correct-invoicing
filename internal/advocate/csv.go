@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// statementColumns are the columns of the 26AS / AIS import. Only the
+// statementColumns are the columns of the tax statement / AIS import. Only the
 // financial year, the deductor and the tax deducted really matter; the rest
 // have sensible fallbacks.
 var statementColumns = []string{
@@ -17,16 +17,17 @@ var statementColumns = []string{
 }
 
 // WriteStatementTemplateCSV writes the import file with its header and one
-// example line, so the columns can be filled in from a 26AS download or from
-// a stack of Form 16As without guessing the order.
+// example line, so the columns can be filled in from a statement download or
+// from a stack of TDS certificates without guessing the order.
 func WriteStatementTemplateCSV(w io.Writer) error {
 	out := csv.NewWriter(w)
 	if err := out.Write(statementColumns); err != nil {
 		return err
 	}
+	law := LawForFY(CurrentFY())
 	if err := out.Write([]string{
-		"26AS", CurrentFY(), "Q3", "BLRA12345B", "Acme Industries Private Limited",
-		"194J", "250000.00", "25000.00", "from the Form 16A",
+		strings.TrimPrefix(law.Statement, "Form "), CurrentFY(), "Q3", "BLRA12345B", "Acme Industries Private Limited",
+		law.Quote(), "250000.00", "25000.00", "from the " + law.Certificate,
 	}); err != nil {
 		return err
 	}
@@ -34,9 +35,9 @@ func WriteStatementTemplateCSV(w io.Writer) error {
 	return out.Error()
 }
 
-// ReadStatementCSV reads a 26AS or AIS extract. A line the tool cannot read is
+// ReadStatementCSV reads a tax statement or AIS extract. A line the tool cannot read is
 // skipped and named in the warnings rather than failing the whole import,
-// because a 26AS download pasted into a spreadsheet always has a stray row.
+// because a download pasted into a spreadsheet always has a stray row.
 func ReadStatementCSV(r io.Reader) ([]StatementRow, []string, error) {
 	in := csv.NewReader(r)
 	in.FieldsPerRecord = -1
@@ -101,7 +102,7 @@ func ReadStatementCSV(r io.Reader) ([]StatementRow, []string, error) {
 		row.AmountPaid, row.TaxDeducted = paid, tax
 		row.normalise()
 		if row.Section == "" {
-			row.Section = "194J"
+			row.Section = LawForFY(row.FY).Quote()
 		}
 		if err := row.validate(); err != nil {
 			warnings = append(warnings, fmt.Sprintf("line %d skipped: %v", line, err))
@@ -178,14 +179,19 @@ func clientKindText(b BillStatus) string {
 }
 
 // WriteReconCSV writes the year's reconciliation: one line per client, with
-// the gap between what was deducted and what reached the 26AS.
+// the gap between what was deducted and what reached the tax statement. The two
+// statement columns are named after the form of the year.
 func WriteReconCSV(w io.Writer, rec Reconciliation) error {
 	out := csv.NewWriter(w)
+	form := "26as"
+	if LawForFY(rec.FY).Statement == "Form 168" {
+		form = "form_168"
+	}
 	if err := out.Write([]string{
 		"fy", "client", "client_type", "tan", "bills", "billed", "fees",
 		"gst_payable_by_client", "received", "outstanding",
-		"tds_expected", "tds_withheld", "tds_in_26as", "missing_credit",
-		"amount_paid_per_26as", "finding",
+		"tds_expected", "tds_withheld", "tds_in_" + form, "missing_credit",
+		"amount_paid_per_" + form, "finding",
 	}); err != nil {
 		return err
 	}
@@ -267,6 +273,6 @@ func blank(record []string) bool {
 	return true
 }
 
-// StatementColumns names the columns of the 26AS / AIS import, for the
+// StatementColumns names the columns of the tax statement / AIS import, for the
 // interface to show beside the file picker.
 func StatementColumns() []string { return append([]string(nil), statementColumns...) }

@@ -23,19 +23,21 @@ type Receipt struct {
 	// Amount is the credit in the bank.
 	Amount Paise `json:"amount"`
 	// TDSWithheld is what the client says it deducted, from its advice or its
-	// Form 16A. It is not the same thing as the credit in your 26AS, which is
-	// what it deposited.
+	// TDS certificate. It is not the same thing as the credit in your annual
+	// tax statement, which is what it deposited.
 	TDSWithheld Paise  `json:"tdsWithheld"`
 	Mode        string `json:"mode"`
 	Note        string `json:"note"`
 }
 
-// StatementRow is one line out of Form 26AS or the Annual Information
-// Statement, typed in or imported from a CSV. These are the only figures in
-// the tool that come from outside it.
+// StatementRow is one line out of the annual tax statement (Form 168; Form
+// 26AS for years up to 2025-26) or the Annual Information Statement, typed in
+// or imported from a CSV. These are the only figures in the tool that come
+// from outside it.
 type StatementRow struct {
 	ID string `json:"id"`
-	// Source is where the line came from: 26AS or AIS.
+	// Source is where the line came from: AIS, or 26AS, which stands for the
+	// annual tax statement under either form number.
 	Source       string `json:"source"`
 	FY           string `json:"fy"`
 	Quarter      string `json:"quarter"`
@@ -135,7 +137,7 @@ func (r *Register) sort() {
 	})
 }
 
-// compareInvoices orders bills the way the section 194J aggregate has to be
+// compareInvoices orders bills the way the year's TDS aggregate has to be
 // taken: by date, and within a date by the serial number the advocate gave
 // them, so the running total is stable whatever order they were typed in.
 func compareInvoices(a, b Invoice) int {
@@ -187,11 +189,14 @@ func (r *Register) PutClient(in Client) (Client, error) {
 	if in.ID == "" {
 		in.Kind, _ = ParseClientKind(string(in.Kind))
 		if !in.DeductsTDS {
-			in.DeductsTDS = DefaultDeductsTDS(in.Kind)
+			in.DeductsTDS = DefaultDeductsTDS(in.Kind, in.Payer)
 		}
 	}
 	if err := in.Validate(); err != nil {
 		return Client{}, err
+	}
+	if in.asksPayer() && in.Payer == PayerUnknown {
+		return Client{}, fmt.Errorf("%s: say who pays for TDS — an individual, proprietor or HUF with last year's turnover not above %s does not have to deduct, everybody else does", in.Name, smallPayerLimits)
 	}
 	for _, existing := range r.Clients {
 		if existing.ID != in.ID && strings.EqualFold(existing.Name, in.Name) {
@@ -381,7 +386,7 @@ func (r *Register) RemoveReceipt(id string) error {
 	return fmt.Errorf("no receipt has the id %q", id)
 }
 
-// ---------- the 26AS / AIS statement ----------
+// ---------- the annual tax statement ----------
 
 // PutStatementRow adds a statement line or replaces one by id.
 func (r *Register) PutStatementRow(in StatementRow) (StatementRow, error) {
@@ -457,7 +462,7 @@ func (r *Register) RemoveStatementRow(id string) error {
 }
 
 // ReplaceStatement swaps the whole statement for a fresh download, which is
-// the normal way of using it: 26AS is reissued, not edited.
+// the normal way of using it: the statement is reissued, not edited.
 func (r *Register) ReplaceStatement(rows []StatementRow) error {
 	fresh := make([]StatementRow, 0, len(rows))
 	for i := range rows {
@@ -478,7 +483,7 @@ func (r *Register) ReplaceStatement(rows []StatementRow) error {
 // ---------- the priced book ----------
 
 // Priced is every bill with its figures worked out, in the order the
-// section 194J aggregate has to be taken.
+// year's TDS aggregate has to be taken.
 func (r *Register) Priced() []Computed {
 	out := make([]Computed, 0, len(r.Invoices))
 	// Running aggregate of fees per client per financial year, which is what

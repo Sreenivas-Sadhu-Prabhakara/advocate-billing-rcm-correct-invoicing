@@ -179,7 +179,7 @@ func FinancialYear(raw string) (string, error) {
 }
 
 // Quarter is the income-tax quarter a date falls in, written "Q3", counting
-// from April. TDS statements and Form 16A are quarterly, so the
+// from April. TDS statements and certificates are quarterly, so the
 // reconciliation needs it.
 func Quarter(raw string) (string, error) {
 	d, err := ParseDate(raw)
@@ -190,12 +190,20 @@ func Quarter(raw string) (string, error) {
 	return fmt.Sprintf("Q%d", q+1), nil
 }
 
-// TDSResult is the deduction the client should make on a bill under
-// section 194J, and why.
+// TDSResult is the deduction the client should make on a bill, and why.
 type TDSResult struct {
-	Applies bool   `json:"applies"`
+	Applies bool `json:"applies"`
+	// Section is what the bill quotes: the law's for the bill's date, or the
+	// advocate's own text where one is saved in Params.
 	Section string `json:"section"`
-	RateBps int    `json:"rateBps"`
+	// Duty is whether the law obliges this client to deduct at all.
+	Duty TDSDuty `json:"duty"`
+	// NoPANAmount is the deduction where the advocate's PAN has not reached
+	// the client. Zero where nothing is due.
+	NoPANAmount Paise `json:"noPanAmount"`
+	// Warnings are about the deduction only; they are repeated on the bill.
+	Warnings []string `json:"warnings"`
+	RateBps  int      `json:"rateBps"`
 	// Base is the amount the deduction is computed on for this bill. Where
 	// the threshold is crossed by this bill, it is the whole aggregate paid in
 	// the year so far, not just this bill.
@@ -256,7 +264,7 @@ type Computed struct {
 
 // ComputeInvoice prices one bill. priorFees is the aggregate of fees already
 // credited or paid to this client earlier in the same financial year, which is
-// what the section 194J threshold is tested against; the register works it out
+// what the TDS threshold is tested against; the register works it out
 // and passes it in, so this stays a pure function.
 func ComputeInvoice(practice Practice, client Client, p Params, inv Invoice, priorFees Paise) Computed {
 	c := Computed{
@@ -295,7 +303,8 @@ func ComputeInvoice(practice Practice, client Client, p Params, inv Invoice, pri
 	}
 	c.InvoiceTotal = c.Taxable + c.GSTCharged + c.Disbursements
 
-	c.TDS = computeTDS(client, p, c, priorFees)
+	c.TDS = computeTDS(practice, client, p, c, priorFees)
+	c.Warnings = append(c.Warnings, c.TDS.Warnings...)
 	c.NetReceivable = c.InvoiceTotal - c.TDS.Amount
 
 	if c.OtherSupplies > 0 {
@@ -337,13 +346,29 @@ func overrideCharge(t Treatment, charge Charge, practice Practice, client Client
 }
 
 // computeTDS works out what the client should deduct on this bill.
-func computeTDS(client Client, p Params, c Computed, priorFees Paise) TDSResult {
+func computeTDS(practice Practice, client Client, p Params, c Computed, priorFees Paise) TDSResult {
+	law := LawOn(c.Date)
 	t := TDSResult{
-		Section:          p.TDSSection,
-		Threshold:        p.TDS194JThreshold,
+		Section:          law.Quote(),
+		Duty:             client.Duty(),
+		Threshold:        law.Threshold,
 		CumulativeBefore: priorFees,
 		Basis:            []Basis{},
+		Warnings:         []string{},
 	}
+	if p.TDSSection != "" {
+		t.Section = p.TDSSection
+		if !law.sameSection(p.TDSSection) {
+			t.Warnings = append(t.Warnings, fmt.Sprintf("This bill quotes section %s because that is saved under Rates & rules. For a bill of this date the section is %s of the %s.", p.TDSSection, law.Quote(), law.Act))
+		}
+	}
+	if p.TDS194JThreshold > 0 {
+		t.Threshold = p.TDS194JThreshold
+		if t.Threshold != law.Threshold {
+			t.Warnings = append(t.Warnings, fmt.Sprintf("The yearly TDS limit used here is %s because that is saved under Rates & rules. For a bill of this date the limit is %s.", t.Threshold, law.Threshold))
+		}
+	}
+	rule := law.Rule(law.Section)
 
 	// The base excludes GST shown separately on the bill, and excludes a
 	// pure-agent recovery unless the advocate has said their client deducts on
@@ -355,38 +380,41 @@ func computeTDS(client Client, p Params, c Computed, priorFees Paise) TDSResult 
 	t.CumulativeAfter = priorFees + t.FeesThisBill
 
 	if !client.DeductsTDS {
-		t.Reason = "This client is recorded as one that does not deduct tax at source. An individual or a Hindu undivided family paying for a personal matter is not required to deduct under section 194J."
-		t.Basis = append(t.Basis, Basis{
-			"Income-tax Act 1961, s. 194J",
-			"The obligation to deduct falls on the person paying the fees. An individual or HUF paying for personal purposes is outside it. If this client does deduct, turn it on in the client's details.",
-		})
+		t.Reason = "This client is recorded as one that does not deduct tax at source."
+		text := "The obligation to deduct falls on the person paying the fees. If this client does deduct, turn it on in the client's details."
+		if t.Duty == DutyNone {
+			if client.Kind == PrivatePerson {
+				t.Reason += " An individual or a Hindu undivided family paying for a personal matter is not required to deduct."
+			} else {
+				t.Reason += fmt.Sprintf(" An individual or a Hindu undivided family is not required to deduct where last year's turnover was not above %s.", smallPayerLimits)
+				rule = law.Rule(law.Section) + "; s. " + law.PayerRule
+			}
+			if client.Payer == PayerSmall && client.PrevFYTurnover > Rupees(1_00_00_000) {
+				t.Warnings = append(t.Warnings, fmt.Sprintf("Last year's turnover for this client is recorded as %s, yet it is also recorded as not above %s. If the turnover is right, it has to deduct. Check the client's details.", client.PrevFYTurnover, smallPayerLimits))
+			}
+			text += fmt.Sprintf(" Where such a client pays you more than ₹50 lakh in the year, section %s has a deduction of its own, which this tool does not work out.", law.SmallPayerSection)
+		}
+		if t.Duty == DutyBound {
+			t.Warnings = append(t.Warnings, "This client is recorded as one that has to deduct, yet deduction is turned off in its details. Check which is right.")
+		}
+		t.Basis = append(t.Basis, Basis{rule, text})
 		return t
 	}
 
-	if t.CumulativeAfter <= p.TDS194JThreshold {
-		t.Reason = fmt.Sprintf("No deduction yet: fees to this client in %s come to %s, which is not above the %s limit for the year.", c.FY, t.CumulativeAfter, p.TDS194JThreshold)
+	if t.CumulativeAfter <= t.Threshold {
+		t.Reason = fmt.Sprintf("No deduction yet: fees to this client in %s come to %s, which is not above the %s limit for the year.", c.FY, t.CumulativeAfter, t.Threshold)
 		t.Basis = append(t.Basis, Basis{
-			"Income-tax Act 1961, s. 194J",
-			fmt.Sprintf("No deduction is required where the aggregate of fees credited or paid to the payee in the financial year does not exceed the limit. The tool uses %s and it is editable, because the figure has been raised. Check current rules.", p.TDS194JThreshold),
+			rule,
+			fmt.Sprintf("No deduction is required where the aggregate of fees credited or paid to the payee in the financial year does not exceed the limit. The tool uses %s for this bill, and you can set your own figure under Rates & rules. Check current rules.", t.Threshold),
 		})
 		return t
 	}
 
 	t.Applies = true
-	t.CrossesHere = priorFees <= p.TDS194JThreshold
+	t.CrossesHere = priorFees <= t.Threshold
 	t.RateBps = p.TDSRateBps
 	if client.TDSRateBps > 0 {
 		t.RateBps = client.TDSRateBps
-	}
-
-	// Section 206AA: no PAN, deduct at the higher of the specified rate
-	// and 20%.
-	noPAN := strings.TrimSpace(client.PAN) == ""
-	if noPAN {
-		t.Basis = append(t.Basis, Basis{
-			"Income-tax Act 1961, s. 206AA",
-			"Where the deductee does not furnish a PAN, tax is deducted at the higher of the rate otherwise applicable and 20%. The PAN at risk here is yours, not the client's — the tool shows the higher rate so you can see what arrives if your PAN never reaches the client's accounts team.",
-		})
 	}
 
 	// The threshold is on the aggregate for the year, so the bill that crosses
@@ -394,29 +422,51 @@ func computeTDS(client Client, p Params, c Computed, priorFees Paise) TDSResult 
 	t.Base = t.FeesThisBill
 	if t.CrossesHere {
 		t.Base = t.CumulativeAfter
-		t.Reason = fmt.Sprintf("This bill takes fees for %s past %s, so the deduction is on the whole %s credited in the year, not only on this bill.", c.FY, p.TDS194JThreshold, t.CumulativeAfter)
+		t.Reason = fmt.Sprintf("This bill takes fees for %s past %s, so the deduction is on the whole %s credited in the year, not only on this bill.", c.FY, t.Threshold, t.CumulativeAfter)
 	} else {
-		t.Reason = fmt.Sprintf("Fees to this client in %s were already past %s, so the deduction is on this bill's %s.", c.FY, p.TDS194JThreshold, t.FeesThisBill)
+		t.Reason = fmt.Sprintf("Fees to this client in %s were already past %s, so the deduction is on this bill's %s.", c.FY, t.Threshold, t.FeesThisBill)
 	}
 
+	noPANRate := max(t.RateBps, p.TDSNoPANRateBps)
 	t.Amount = TaxAt(t.Base, t.RateBps)
+	t.NoPANAmount = TaxAt(t.Base, noPANRate)
 	if p.RoundTDSToRupee {
 		t.Amount = RoundToRupee(t.Amount)
+		t.NoPANAmount = RoundToRupee(t.NoPANAmount)
+	}
+
+	// The rate turns on the payee's PAN, which is the advocate's. A blank here
+	// only says the tool was not told it, so the client's normal deduction
+	// stays the expected one and the higher figure is stated beside it.
+	if strings.TrimSpace(practice.PAN) == "" {
+		t.Warnings = append(t.Warnings, fmt.Sprintf("Your own PAN is not recorded under Your practice. If this client does not have it either, it must deduct %s at %s instead of %s, and only %s would arrive.", t.NoPANAmount, pct(noPANRate), t.Amount, c.InvoiceTotal-t.NoPANAmount))
+		t.Basis = append(t.Basis, Basis{
+			law.Rule(law.NoPANSection),
+			fmt.Sprintf("Where the person being paid does not give a PAN, tax is deducted at the higher of the rate otherwise applicable and %s.", pct(p.TDSNoPANRateBps)),
+		})
+	}
+	switch t.Duty {
+	case DutyUnknown:
+		if client.asksPayer() {
+			t.Warnings = append(t.Warnings, fmt.Sprintf("The tool has assumed this client has to deduct, because nobody has recorded who pays. An individual, proprietor or HUF with last year's turnover not above %s does not: then nothing is due and %s should arrive. Edit the client to settle it.", smallPayerLimits, c.InvoiceTotal))
+		}
+	case DutyNone:
+		t.Warnings = append(t.Warnings, "This client is recorded as deducting, although the law does not require it to. The figure below follows what it does.")
 	}
 
 	t.Basis = append(t.Basis,
 		Basis{
-			"Income-tax Act 1961, s. 194J",
+			rule,
 			fmt.Sprintf("Fees for professional services are liable to deduction at %s. Legal services are professional services for this purpose.", pct(t.RateBps)),
 		},
 		Basis{
-			"CBDT Circular No. 23/2017",
+			"CBDT Circular No. 23/2017 (issued under the 1961 Act)",
 			"Tax is deducted on the amount excluding the GST on services where GST is shown separately. Under reverse charge no GST is on your bill at all, so the deduction falls on the whole fee.",
 		},
 	)
 	if c.Disbursements > 0 && !p.TDSOnDisbursements {
 		t.Basis = append(t.Basis, Basis{
-			"CGST Rules 2017, r. 33; Income-tax Act 1961, s. 194J",
+			"CGST Rules 2017, r. 33; " + rule,
 			fmt.Sprintf("%s of court fees and other disbursements recovered at cost is not fees for professional services, so it is left out of the deduction. If your client deducts on the gross anyway, turn that on under Rates and rules so the expected figure matches what you actually receive.", c.Disbursements),
 		})
 	}
@@ -500,23 +550,36 @@ func CheckBill(practice Practice, client Client, p Params, in CheckInput) CheckV
 			"CGST Rules 2017, r. 46"})
 	}
 
+	law := LawOn(in.Date)
+	tdsRule := law.Rule(law.Section)
+	for _, text := range computed.TDS.Warnings {
+		v.Findings = append(v.Findings, Finding{"warn", text, ""})
+	}
 	switch {
+	case in.TDSShown == 0 && computed.TDS.Amount > 0 && computed.TDS.Duty != DutyBound:
+		v.Findings = append(v.Findings, Finding{"warn",
+			fmt.Sprintf("No tax was deducted. The tool expected %s only because of how this client is recorded: if it does not have to deduct, it did nothing wrong. Either way nothing will appear in your %s for this bill and the tax on the fee is yours to pay as advance tax.", computed.TDS.Amount, law.Statement),
+			law.Rule(law.PayerRule)})
 	case in.TDSShown == 0 && computed.TDS.Amount > 0:
 		v.Findings = append(v.Findings, Finding{"warn",
-			fmt.Sprintf("No tax was deducted, but %s was due under section %s on this bill. Either the client paid you gross — in which case the tax is yours to pay as advance tax, and nothing will appear in your 26AS — or it deducted later. Check what arrived.", computed.TDS.Amount, p.TDSSection),
-			"Income-tax Act 1961, s. 194J"})
+			fmt.Sprintf("No tax was deducted, but %s was due under section %s on this bill. Either the client paid you gross — in which case the tax is yours to pay as advance tax, and nothing will appear in your %s — or it deducted later. Check what arrived.", computed.TDS.Amount, computed.TDS.Section, law.Statement),
+			tdsRule})
+	case in.TDSShown > 0 && in.TDSShown == computed.TDS.NoPANAmount && in.TDSShown != computed.TDS.Amount:
+		v.Findings = append(v.Findings, Finding{"warn",
+			fmt.Sprintf("The deduction was %s, which is what a client deducts when it does not have your PAN; with it, %s was due. Send the client your PAN and ask it to correct its return, or the credit will not reach you.", in.TDSShown, computed.TDS.Amount),
+			law.Rule(law.NoPANSection)})
 	case in.TDSShown > 0 && computed.TDS.Amount == 0:
 		v.Findings = append(v.Findings, Finding{"warn",
 			fmt.Sprintf("%s was deducted, but on the tool's reading nothing was due: %s", in.TDSShown, computed.TDS.Reason),
-			"Income-tax Act 1961, s. 194J"})
+			tdsRule})
 	case (in.TDSShown - computed.TDS.Amount).Abs() > Rupees(1):
 		v.Findings = append(v.Findings, Finding{"warn",
 			fmt.Sprintf("The deduction was %s; the tool expected %s at %s. A lower-deduction certificate, a different view of the year's aggregate, or a deduction on the gross including disbursements would explain it.", in.TDSShown, computed.TDS.Amount, pct(computed.TDS.RateBps)),
-			"Income-tax Act 1961, s. 194J"})
+			tdsRule})
 	case computed.TDS.Amount > 0:
 		v.Findings = append(v.Findings, Finding{"ok",
-			fmt.Sprintf("The deduction of %s matches section %s at %s.", in.TDSShown, p.TDSSection, pct(computed.TDS.RateBps)),
-			"Income-tax Act 1961, s. 194J"})
+			fmt.Sprintf("The deduction of %s matches section %s at %s.", in.TDSShown, computed.TDS.Section, pct(computed.TDS.RateBps)),
+			tdsRule})
 	}
 
 	if in.Received > 0 {

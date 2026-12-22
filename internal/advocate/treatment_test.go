@@ -13,7 +13,7 @@ func bigBusiness() Client {
 	return Client{
 		ID: "c1", Name: "Acme Industries Private Limited", Kind: BusinessEntity,
 		PrevFYTurnover: Rupees(5_00_00_000), PAN: "AACCA1234C", TAN: "BLRA12345B",
-		GSTIN: "", DeductsTDS: true,
+		GSTIN: "", Payer: PayerEntity, DeductsTDS: true,
 	}
 }
 
@@ -283,14 +283,14 @@ func TestParamsValidate(t *testing.T) {
 		t.Error("an odd GST rate should be refused")
 	}
 	bad = DefaultParams()
-	bad.TDS194JThreshold = 0
+	bad.TDS194JThreshold = -1
 	if err := bad.Validate(); err == nil {
-		t.Error("a zero threshold should be refused")
+		t.Error("a negative TDS limit should be refused")
 	}
 	bad = DefaultParams()
-	bad.TDSSection = "  "
+	bad.SmallBusinessThreshold = 0
 	if err := bad.Validate(); err == nil {
-		t.Error("a blank section should be refused")
+		t.Error("a zero small-business threshold should be refused")
 	}
 }
 
@@ -300,7 +300,7 @@ func TestParamsNormaliseRepairsAnOlderFile(t *testing.T) {
 	if err := p.Validate(); err != nil {
 		t.Fatalf("a normalised zero Params does not validate: %v", err)
 	}
-	if p.GSTRateBps != 1800 || p.TDSRateBps != 1000 || p.TDSSection != "194J" {
+	if p.GSTRateBps != 1800 || p.TDSRateBps != 1000 || p.TDSSection != "" || p.TDS194JThreshold != 0 {
 		t.Errorf("Normalise did not fill the defaults: %+v", p)
 	}
 	if p.GovernmentClient != OptionAsk {

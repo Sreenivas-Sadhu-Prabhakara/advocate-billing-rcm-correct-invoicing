@@ -14,7 +14,7 @@ func book(t *testing.T) (*Register, Client, Client) {
 
 	acme, err := r.PutClient(Client{
 		Name: "Acme Industries Private Limited", Kind: BusinessEntity,
-		PrevFYTurnover: Rupees(5_00_00_000), PAN: "AACCA1234C", TAN: "BLRA12345B",
+		Payer: PayerEntity, PrevFYTurnover: Rupees(5_00_00_000), PAN: "AACCA1234C", TAN: "BLRA12345B",
 	})
 	if err != nil {
 		t.Fatalf("PutClient: %v", err)
@@ -34,7 +34,7 @@ func TestPutClientFillsTheDeductionDefaultAndRefusesADuplicateName(t *testing.T)
 	if kamala.DeductsTDS {
 		t.Error("a private client should default to not deducting")
 	}
-	if _, err := r.PutClient(Client{Name: "acme industries private limited", Kind: BusinessEntity}); err == nil {
+	if _, err := r.PutClient(Client{Name: "acme industries private limited", Kind: BusinessEntity, Payer: PayerEntity}); err == nil {
 		t.Error("a second client with the same name was accepted — the reconciliation would confuse them")
 	}
 }
@@ -140,7 +140,7 @@ func TestReconcileFindsTDSDeductedButNotCredited(t *testing.T) {
 	}
 	// But only ₹12,000 shows in the 26AS.
 	if _, err := r.PutStatementRow(StatementRow{Source: "26AS", FY: "2026-27", Quarter: "Q3",
-		DeductorTAN: "BLRA12345B", DeductorName: "Acme Industries Private Limited", Section: "194J",
+		DeductorTAN: "BLRA12345B", DeductorName: "Acme Industries Private Limited", Section: "1027",
 		AmountPaid: Rupees(2_00_000), TaxDeducted: Rupees(12_000)}); err != nil {
 		t.Fatalf("PutStatementRow: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestReconcileFindsTDSDeductedButNotCredited(t *testing.T) {
 	// And the whole-year note should be a hard one.
 	var bad bool
 	for _, n := range rec.Notes {
-		if n.Level == "bad" && strings.Contains(n.Text, "26AS") {
+		if n.Level == "bad" && strings.Contains(n.Text, "Form 168") {
 			bad = true
 		}
 	}
@@ -185,7 +185,7 @@ func TestReconcileFindsTDSDeductedButNotCredited(t *testing.T) {
 func TestReconcileMatchesADeductorByNameWhereNoTANIsRecorded(t *testing.T) {
 	r := New()
 	r.Practice = practice(IndividualAdvocate)
-	client, err := r.PutClient(Client{Name: "Zenith Textiles Ltd", Kind: BusinessEntity, AboveThreshold: true})
+	client, err := r.PutClient(Client{Name: "Zenith Textiles Ltd", Kind: BusinessEntity, Payer: PayerEntity, AboveThreshold: true})
 	if err != nil {
 		t.Fatalf("PutClient: %v", err)
 	}

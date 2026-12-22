@@ -233,14 +233,27 @@
 
   function renderClientForm() {
     options(byId("cl-kind"), state.defaults.clientKinds);
+    options(byId("cl-payer"), state.defaults.payers);
     toggleBusinessOnly();
   }
   function toggleBusinessOnly() {
-    var show = byId("cl-kind").value === "business";
-    Array.prototype.forEach.call(document.querySelectorAll(".business-only"), function (node) { node.hidden = !show; });
+    var kind = byId("cl-kind").value;
+    Array.prototype.forEach.call(document.querySelectorAll(".business-only"), function (node) { node.hidden = kind !== "business"; });
+    Array.prototype.forEach.call(document.querySelectorAll(".payer-only"), function (node) { node.hidden = !asksPayer(kind); });
   }
+  function asksPayer(kind) { return kind === "business" || kind === "advocate"; }
+  // Changing what the client is resets the tick to the default for the new
+  // answer, in view of the advocate, who can still change it.
+  function defaultDeducts() {
+    var kind = byId("cl-kind").value, payer = byId("cl-payer").value;
+    byId("cl-deducts").checked = asksPayer(kind) ?
+      state.defaults.payers.some(function (p) { return p.code === payer && p.code !== "" && p.deducts; }) :
+      kind === "government";
+  }
+  byId("cl-payer").addEventListener("change", defaultDeducts);
   byId("cl-kind").addEventListener("change", function () {
     toggleBusinessOnly();
+    defaultDeducts();
     previewFromForm();
   });
 
@@ -254,6 +267,7 @@
       pan: byId("cl-pan").value,
       tan: byId("cl-tan").value,
       gstin: byId("cl-gstin").value,
+      payer: asksPayer(byId("cl-kind").value) ? byId("cl-payer").value : "",
       deductsTds: byId("cl-deducts").checked,
       tdsRateBps: toBps(byId("cl-rate").value, "Deduction rate"),
       note: byId("cl-note").value
@@ -270,6 +284,7 @@
     byId("cl-pan").value = client ? client.pan : "";
     byId("cl-tan").value = client ? client.tan : "";
     byId("cl-gstin").value = client ? client.gstin : "";
+    byId("cl-payer").value = client ? (client.payer || "") : "";
     byId("cl-deducts").checked = client ? !!client.deductsTds : false;
     byId("cl-rate").value = client ? fieldPct(client.tdsRateBps) : "";
     byId("cl-note").value = client ? client.note : "";
@@ -399,6 +414,7 @@
       var kindField = el("div", "field");
       kindField.appendChild(el("label", null, "Line type"));
       var kind = el("select");
+      kind.setAttribute("aria-label", "Line type, line " + (index + 1));
       options(kind, state.defaults.lineKinds, line.kind);
       kind.addEventListener("change", function () { billLines[index].kind = kind.value; });
       kindField.appendChild(kind);
@@ -407,6 +423,7 @@
       var descField = el("div", "field");
       descField.appendChild(el("label", null, "Description"));
       var desc = el("input");
+      desc.setAttribute("aria-label", "Description, line " + (index + 1));
       desc.type = "text";
       desc.value = line.description || "";
       desc.addEventListener("input", function () { billLines[index].description = desc.value; });
@@ -418,6 +435,7 @@
       var wrap = el("div", "inp has-pre");
       wrap.appendChild(el("span", "pre", "₹"));
       var amount = el("input");
+      amount.setAttribute("aria-label", "Amount, line " + (index + 1));
       amount.type = "text";
       amount.inputMode = "decimal";
       amount.value = line.amount || "";
@@ -694,7 +712,7 @@
     });
   }
 
-  /* ---------- 26AS reconciliation ---------- */
+  /* ---------- TDS reconciliation ---------- */
 
   function fillStatementForm(line) {
     byId("st-id").value = line ? line.id : "";
@@ -807,7 +825,7 @@
       figureRow(table, "Outstanding", money(t.outstanding));
       figureRow(table, "Tax that should have been deducted", money(t.expectedTds));
       figureRow(table, "Tax your clients say they deducted", money(t.withheldTds));
-      figureRow(table, "Tax credited in your 26AS or AIS", money(t.statementTds));
+      figureRow(table, "Tax credited in your " + recon.statementForm + " or AIS", money(t.statementTds));
       figureRow(table, "Missing credit", money(t.missingCredit), "total");
       out.appendChild(table);
 
@@ -816,10 +834,11 @@
       }
 
       var wrap = el("div", "tablewrap");
+      wrap.tabIndex = 0;
       var grid = el("table", "breakdown");
       var head = el("thead");
       var headRow = el("tr");
-      ["Client", "Bills", "Fees", "Received", "TDS due", "TDS withheld", "In 26AS", "Missing"].forEach(function (name, i) {
+      ["Client", "Bills", "Fees", "Received", "TDS due", "TDS withheld", "In " + recon.statementForm, "Missing"].forEach(function (name, i) {
         headRow.appendChild(el("th", i === 0 || i === 1 ? null : "num", name));
       });
       head.appendChild(headRow);
@@ -854,6 +873,7 @@
         out.appendChild(el("h3", "sub", "Statement lines that match no client"));
         out.appendChild(el("p", "hint", "Either a client's TAN is not recorded, or somebody has reported paying you money you have not billed."));
         var unmatchedWrap = el("div", "tablewrap");
+        unmatchedWrap.tabIndex = 0;
         var unmatched = el("table", "breakdown");
         var uhead = el("thead");
         var uheadRow = el("tr");
@@ -937,7 +957,7 @@
         smallBusinessThreshold: toPaise(byId("pa-small").value, "Small-business threshold"),
         tdsRateBps: toBps(byId("pa-tds").value, "TDS rate"),
         tdsNoPanRateBps: toBps(byId("pa-nopan").value, "No-PAN rate"),
-        tds194jThreshold: toPaise(byId("pa-threshold").value, "Section 194J limit"),
+        tds194jThreshold: toPaise(byId("pa-threshold").value, "TDS limit"),
         tdsSection: byId("pa-section").value,
         tdsOnDisbursements: byId("pa-disb").checked,
         governmentClient: byId("pa-gov").value,
@@ -958,6 +978,55 @@
     flash("The shipped defaults are in the form. Save them to use them.", "ok");
   });
 
+  /* ---------- what the law changed under saved figures ---------- */
+
+  function renderLaw() {
+    var table = byId("law-table");
+    clear(table);
+    var list = el("ul", "basis");
+    state.defaults.tdsLaws.forEach(function (law, i, all) {
+      var item = el("li");
+      item.appendChild(el("span", "rule", law.from ? "Bills from " + law.from : "Bills before " + all[i + 1].from));
+      item.appendChild(document.createTextNode(law.act + ", s. " + law.section + (law.code ? ", payment code " + law.code : "") +
+        ". Limit " + money(law.threshold) + " a year. No PAN: s. " + law.noPanSection + ". Certificate: " + law.certificate +
+        ". Annual statement: " + law.statement + ". Source: " + law.source));
+      list.appendChild(item);
+    });
+    table.appendChild(list);
+
+    var out = byId("law-notice-out");
+    clear(out);
+    var old = state.outdated;
+    if (old.figures.length) {
+      old.figures.forEach(function (text) { out.appendChild(el("div", "warn", text)); });
+      out.appendChild(el("p", "hint", old.changes.length ?
+        "Until you change them, these saved figures stay in use. Following the bill date instead changes " + old.changes.length + " saved bill(s):" :
+        "Until you change them, these saved figures stay in use. Following the bill date instead changes no amount on your saved bills, only the section they quote."));
+      if (old.changes.length) {
+        var changes = el("ul", "basis");
+        old.changes.forEach(function (text) { changes.appendChild(el("li", null, text)); });
+        out.appendChild(changes);
+      }
+      var take = el("button", "btn primary", "Use the limit and section of each bill's date");
+      take.type = "button";
+      take.id = "law-take";
+      take.addEventListener("click", function () {
+        api("PUT", "api/settings", { params: Object.assign({}, state.params, { tds194jThreshold: 0, tdsSection: "" }) }).then(function (fresh) {
+          state = fresh;
+          renderAll();
+          flash("The TDS limit and section now follow each bill's date.", "ok");
+        }).catch(fail);
+      });
+      out.appendChild(take);
+    }
+    var unasked = state.clients.filter(function (c) { return asksPayer(c.kind) && !c.payer; });
+    if (unasked.length) {
+      out.appendChild(el("div", "warn", "Nobody has recorded who pays for: " + unasked.map(function (c) { return c.name; }).join(", ") +
+        ". An individual, proprietor or HUF below a turnover limit does not have to deduct tax. Edit each client under Clients and choose. Until then its bills keep the deduction setting you saved."));
+    }
+    byId("law-notice").hidden = !old.figures.length && !unasked.length;
+  }
+
   /* ---------- load ---------- */
 
   function renderAll() {
@@ -971,6 +1040,7 @@
     renderLineRows();
     renderStatement();
     renderParams(state.params);
+    renderLaw();
     renderReceipts();
     renderBills();
     renderRecon();

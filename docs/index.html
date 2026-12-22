@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
 <title>Advocate Billing with RCM-Correct Invoicing &amp; TDS · Open MSME</title>
-<meta name="description" content="A free, single-binary tool for Indian advocates and small law firms: invoices that charge no GST where reverse charge applies under Notification 13/2017-CT(R), the exemption for private and small-business clients under Notification 12/2017-CT(R), the deduction a client should make under section 194J, and a reconciliation of receipts against Form 26AS and the AIS.">
+<meta name="description" content="A free, single-binary tool for Indian advocates and small law firms: invoices that charge no GST where reverse charge applies under Notification 13/2017-CT(R), the exemption for private and small-business clients under Notification 12/2017-CT(R), the TDS a client should deduct, by the date of the bill, and a reconciliation of receipts against Form 168 (Form 26AS for years up to 2025-26) and the AIS.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="assets/theme-init.js"></script>
 <link rel="stylesheet" href="assets/style.css">
@@ -27,10 +27,10 @@
   <section class="hero">
     <p class="eyebrow">Professional services · India</p>
     <h1>The GST on your legal fees is not yours to charge</h1>
-    <p class="lede">Legal services supplied by an advocate or a firm of advocates to a business entity are taxable in the <em>client's</em> hands. The client pays the tax direct to the government; the advocate charges none and owes none. Supplied to anybody who is not a business entity — or to a small one — the same service is exempt and nobody pays. Advocates routinely bill the wrong way round, and separately have to chase the tax clients deduct under section 194J but do not always deposit. This tool gets the direction right on every bill, and reconciles what arrived against your Form 26AS.</p>
+    <p class="lede">Legal services supplied by an advocate or a firm of advocates to a business entity are taxable in the <em>client's</em> hands. The client pays the tax direct to the government; the advocate charges none and owes none. Supplied to anybody who is not a business entity — or to a small one — the same service is exempt and nobody pays. Advocates routinely bill the wrong way round, and separately have to chase the tax clients deduct from their fees but do not always deposit. This tool gets the direction right on every bill, and reconciles what arrived against your annual tax statement: Form 168, or Form 26AS for years up to 2025-26.</p>
     <div class="who">
       <span class="pill">Advocates, small law firms, their accountants</span>
-      <span class="pill reg">Notfn 13/2017-CT(R) Sl. 2 · Notfn 12/2017-CT(R) Sl. 45 · Income-tax Act s. 194J</span>
+      <span class="pill reg">Notfn 13/2017-CT(R) Sl. 2 · Notfn 12/2017-CT(R) Sl. 45 · TDS s. 393(1), earlier s. 194J</span>
       <span class="pill">One binary, runs on your own machine</span>
     </div>
   </section>
@@ -42,9 +42,9 @@
       <li><strong>Decides who pays, per client.</strong> You record what each client <em>is</em> — a private person, a business entity, another advocate, a government body, somebody abroad — and for a business entity, last year's aggregate turnover. The tool then says, for every bill you raise to that client, whether the GST is the client's to pay under reverse charge, or whether the supply is exempt and nobody pays. Each answer cites the notification it comes from.</li>
       <li><strong>Issues the right document.</strong> A registered advocate billing a business entity issues a tax invoice that states the tax is payable by the recipient on reverse charge. A registered advocate billing an exempt supply issues a bill of supply. An unregistered advocate issues a fee note — and where the client is registered, the tool tells you the client raises its own invoice for the supply. The exact sentence to put on the paper is printed for you to copy.</li>
       <li><strong>Keeps disbursements out of the supply.</strong> A court fee, filing fee or stamp paper you paid in the client's name and recover at cost is a pure-agent recovery: outside the value of the supply, so no GST attaches to it, and outside the fees for professional services, so no tax is deducted on it.</li>
-      <li><strong>Works out the deduction.</strong> Section 194J bites on the year's <em>aggregate</em>, not on each bill, so the bill that crosses the limit carries the deduction on everything credited to that client in the year so far. The tool tracks the running total per client per financial year and shows you what should actually arrive. It also shows the higher rate that applies where your PAN has not reached the client.</li>
-      <li><strong>Reconciles three sets of figures.</strong> What you billed, what arrived with what the client said it deducted, and what the income-tax department has actually been credited with in your Form 26AS or AIS. The gap between the second and the third is money out of your pocket until the client fixes it, and the tool names it, client by client.</li>
-      <li><strong>Audits a bill you already issued.</strong> Type in what a past bill charged and what came back. The tool recomputes it and tells you plainly if GST was charged on a bill that was under reverse charge — tax you collected and now owe — or if a client paid you gross with nothing deducted, in which case no credit will ever appear in your 26AS.</li>
+      <li><strong>Works out the deduction.</strong> It asks who pays, because a small proprietor or a fellow advocate below a turnover limit does not have to deduct at all. For everybody else the deduction bites on the year's <em>aggregate</em>, not on each bill, so the bill that crosses the limit carries the deduction on everything credited to that client in the year so far. The tool tracks the running total per client per financial year and shows you what should actually arrive. The limit, the section and the form names follow the date of the bill. Where your own PAN is not recorded, it also states the higher deduction that applies if the client does not have it.</li>
+      <li><strong>Reconciles three sets of figures.</strong> What you billed, what arrived with what the client said it deducted, and what the income-tax department has actually been credited with in your Form 168 (earlier Form 26AS) or AIS. The gap between the second and the third is money out of your pocket until the client fixes it, and the tool names it, client by client.</li>
+      <li><strong>Audits a bill you already issued.</strong> Type in what a past bill charged and what came back. The tool recomputes it and tells you plainly if GST was charged on a bill that was under reverse charge — tax you collected and now owe — or if a client paid you gross with nothing deducted, in which case no credit will ever appear in your tax statement.</li>
       <li><strong>Refuses to guess.</strong> Three cases turn on a reading, a later amendment or a fact the tool cannot see: a Government client, a senior advocate briefed by another advocate, and a client outside India. The tool will not invent an answer. You set each one once your adviser has told you, and every bill follows your setting while still saying on its face that the choice was yours.</li>
     </ul>
 
@@ -59,7 +59,7 @@ Acme Industries Private Limited · Writ petition
   GST charged by the advocate                        ₹0.00
   ───────────────────────────────────────────────────────
   Total on the bill                           ₹2,05,000.00
-  Less TDS u/s 194J at 10% on the fees           ₹20,000.00
+  Less TDS u/s 393(1) at 10% on the fees         ₹20,000.00
   ───────────────────────────────────────────────────────
   You should receive                          ₹1,85,000.00
 
@@ -70,14 +70,14 @@ Acme Industries Private Limited · Writ petition
    reverse charge (Notification No. 13/2017-Central Tax
    (Rate), Sl. No. 2). No GST has been charged by the
    advocate."</pre>
-    <p>Acme pays ₹1,80,000 and its Form 16A says ₹20,000 was deducted. Three months later the 26AS shows only ₹12,000. The reconciliation puts it bluntly:</p>
+    <p>Acme pays ₹1,80,000 and its Form 131 says ₹20,000 was deducted. Three months later Form 168 shows only ₹12,000. The reconciliation puts it bluntly:</p>
     <pre tabindex="0">Acme Industries Private Limited        2026-27
   Fees billed                               ₹2,00,000.00
   Received                                  ₹1,80,000.00
   Outstanding                                  ₹5,000.00
   Tax that should have been deducted          ₹20,000.00
   Tax the client says it deducted             ₹20,000.00
-  Tax credited in your 26AS                   ₹12,000.00
+  Tax credited in your Form 168               ₹12,000.00
   Missing credit                               ₹8,000.00
 
   ✗ Deducted ₹20,000.00, credited ₹12,000.00: ₹8,000.00 is
@@ -107,12 +107,14 @@ Acme Industries Private Limited · Writ petition
     <h3>Pure agent: CGST Rules 2017, rule 33</h3>
     <p>Expenditure incurred as a pure agent of the recipient — paid in the client's name, at cost, and shown separately — is excluded from the value of the supply. Court fees, filing fees and stamp paper qualify when recovered at cost. Add a mark-up and it stops being a pure-agent recovery and becomes part of your fee.</p>
 
-    <h3>TDS: Income-tax Act 1961, s. 194J</h3>
-    <p>Fees for professional services are liable to deduction at <strong>10%</strong>. No deduction is required until the aggregate credited or paid to the payee in the financial year exceeds the limit; when it does, the deduction falls on the whole aggregate, which is why one bill can carry a deduction larger than itself. The limit is a parameter in the tool — it has been raised — so set it to the one that applies to the year you are billing. An individual or HUF paying for a personal matter is not required to deduct at all.</p>
-    <p><strong>Section 206AA</strong>: where the deductee's PAN is not furnished, tax is deducted at the higher of the applicable rate and 20%. <strong>CBDT Circular No. 23/2017</strong>: tax is deducted on the amount excluding the GST on services where GST is shown separately — and under reverse charge there is no GST on your bill at all, so the deduction falls on the whole fee.</p>
+    <h3>TDS: Income-tax Act 2025, s. 393(1) Table Sl. No. 6(iii), payment code 1027</h3>
+    <p>This applies where the client credits or pays your fee, whichever comes first, on or after <strong>1 April 2026</strong>. Before that it was <strong>section 194J</strong> of the Income-tax Act 1961. The tool goes by the date of the bill, and says so where the first payment falls on the other side of that day.</p>
+    <p>Fees for professional services are liable to deduction at <strong>10%</strong>. No deduction is required until the aggregate credited or paid to the payee in the financial year exceeds the limit; when it does, the deduction falls on the whole aggregate, which is why one bill can carry a deduction larger than itself. The limit is <strong>₹50,000</strong> for bills from 1 April 2025 and <strong>₹30,000</strong> for bills up to 31 March 2025.</p>
+    <p><strong>Who has to deduct (s. 402(37), earlier s. 194J):</strong> a company, firm, LLP, trust or any other body always does. An individual, a proprietor or an HUF does so only if last year's turnover was above ₹1 crore from business or ₹50 lakh from a profession, and never for a personal matter. A client below those limits that pays you in full has done nothing wrong. If such a client pays you more than ₹50 lakh in a year, a separate rule applies (s. 393(1) Table Sl. No. 6(ii), earlier s. 194M), which this tool does not work out.</p>
+    <p><strong>Section 397(2), earlier section 206AA</strong>: where your PAN is not given to the client, tax is deducted at the higher of the applicable rate and 20%. <strong>CBDT Circular No. 23/2017</strong>, issued under the 1961 Act: tax is deducted on the amount excluding the GST on services where GST is shown separately — and under reverse charge there is no GST on your bill at all, so the deduction falls on the whole fee.</p>
 
-    <h3>Getting the credit: ss. 199, 201, 203 and Rule 37BA</h3>
-    <p>Credit for tax deducted is given on the basis of what is reported against your PAN. A client that deducts and does not deposit leaves you with no credit to claim, and a liability of its own. Form 16A carries the challan details and the PAN the client used — the two things you need to chase it. The tool matches your 26AS lines to clients by TAN, falling back to a cautious name match, and lists any line that matches nobody, because that is either a missing TAN or income somebody has reported paying you.</p>
+    <h3>Getting the credit: ss. 390(5), 395(4) and 398, earlier ss. 199, 203 and 201</h3>
+    <p>Credit for tax deducted is given on the basis of what is reported against your PAN. A client that deducts and does not deposit leaves you with no credit to claim, and a liability of its own. The TDS certificate — Form 131, or Form 16A for periods up to March 2026 — carries the challan details and the PAN the client used — the two things you need to chase it. The tool matches your statement lines to clients by TAN, falling back to a cautious name match, and lists any line that matches nobody, because that is either a missing TAN or income somebody has reported paying you.</p>
 
     <h2>Install &amp; run</h2>
     <p>One binary, nothing outside the Go standard library. With Go 1.25 or later:</p>
@@ -129,21 +131,21 @@ go test ./...</pre>
     <p>It listens on the loopback address only, so nothing on your network can reach it unless you change <code>-addr</code> yourself.</p>
 
     <h2>What it stores</h2>
-    <p>One JSON file at the <code>-data</code> path, which only your user account can read. It is written atomically, so an interrupted save cannot corrupt it. The tool makes <strong>no outbound network call</strong>: no account, no telemetry, no connection to the GST portal and none to the income-tax portal. You download your own Form 26AS and import it as a CSV; nothing leaves your machine.</p>
+    <p>One JSON file at the <code>-data</code> path, which only your user account can read. It is written atomically, so an interrupted save cannot corrupt it. The tool makes <strong>no outbound network call</strong>: no account, no telemetry, no connection to the GST portal and none to the income-tax portal. You download your own tax statement and import it as a CSV; nothing leaves your machine.</p>
 
     <div class="featgrid">
       <div class="feat"><h3>The direction, right</h3><p>Reverse charge, exempt or forward charge, decided per client and cited to the notification.</p></div>
       <div class="feat"><h3>The words for the bill</h3><p>The reverse-charge declaration, the bill of supply, the self-invoice rule — printed ready to copy.</p></div>
       <div class="feat"><h3>Pure agent</h3><p>Court fees recovered at cost stay out of the value of the supply and out of the deduction.</p></div>
-      <div class="feat"><h3>194J on the aggregate</h3><p>The running total per client per year, and the bill that crosses the limit carrying the whole deduction.</p></div>
-      <div class="feat"><h3>26AS against your books</h3><p>Deducted, credited, and the gap — client by client, with the unmatched statement lines listed.</p></div>
+      <div class="feat"><h3>TDS on the aggregate</h3><p>The running total per client per year, and the bill that crosses the limit carrying the whole deduction.</p></div>
+      <div class="feat"><h3>Tax statement against your books</h3><p>Deducted, credited, and the gap — client by client, with the unmatched statement lines listed.</p></div>
       <div class="feat"><h3>Three honest blanks</h3><p>Government clients, senior-to-advocate briefs and foreign clients are settings, not invented answers.</p></div>
     </div>
 
     <h2>Scope and accuracy</h2>
     <div class="note">
       <p>This is a billing aid, not legal or tax advice, and it files nothing. Rates, thresholds and limits change by notification and by Finance Act. Every one of them is editable in the tool and labelled "check current rules". Where the tool is not confident of a rule it says so on the answer and leaves the choice to you, rather than quoting a serial number it cannot verify.</p>
-      <p><strong>Not covered:</strong> IGST and inter-State supplies (the GST shown is split CGST/SGST); place of supply and export of services; e-invoicing; GST returns of any kind; the client's own self-invoice and payment voucher; arbitral tribunal services, which have their own entry; a senior advocate's fees billed through the instructing advocate; credit notes; advance tax and your own income-tax computation; sections 206AB and 194Q; a running ledger of TDS carried between years.</p>
+      <p><strong>Not covered:</strong> IGST and inter-State supplies (the GST shown is split CGST/SGST); place of supply and export of services; e-invoicing; GST returns of any kind; the client's own self-invoice and payment voucher; arbitral tribunal services, which have their own entry; a senior advocate's fees billed through the instructing advocate; credit notes; advance tax and your own income-tax computation; TDS on purchases (s. 393(1) Table Sl. No. 8(ii), earlier s. 194Q), and the old higher rate for non-filers (s. 206AB of the 1961 Act); a running ledger of TDS carried between years.</p>
       <p><strong>What a check cannot do:</strong> a GSTIN is verified for shape and check character offline, which cannot confirm it is registered. A PAN and a TAN are verified for shape only. The deductor name match in the reconciliation is deliberately cautious and will leave a line unmatched rather than attach it to the wrong client — record each client's TAN and the match becomes exact.</p>
       <p>Money is held in integer paise throughout; no amount in this tool is ever a binary float. Rounding is half up, and the expected deduction is rounded to the whole rupee by default because tax is deposited in whole rupees.</p>
     </div>
