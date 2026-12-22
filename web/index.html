@@ -113,7 +113,7 @@
 
     <section class="card">
       <h2>Clients</h2>
-      <div class="tablewrap">
+      <div tabindex="0" class="tablewrap">
         <table class="breakdown" id="clients-table">
           <thead><tr><th>Client</th><th>What it is</th><th class="num">Turnover last FY</th><th>GST on your bills</th><th>Deducts</th><th>TAN</th><th></th></tr></thead>
           <tbody></tbody>
@@ -173,7 +173,7 @@
         <div></div>
       </div>
       <div id="bills-totals"></div>
-      <div class="tablewrap">
+      <div tabindex="0" class="tablewrap">
         <table class="breakdown" id="bills-table">
           <thead><tr><th>Bill</th><th>Date</th><th>Client</th><th>GST</th><th class="num">Fees</th><th class="num">You charge</th><th class="num">Client pays govt</th><th class="num">TDS</th><th class="num">Net due</th><th class="num">Received</th><th class="num">Balance</th><th></th></tr></thead>
           <tbody></tbody>
@@ -208,7 +208,7 @@
     </section>
     <section class="card">
       <h2>Receipts</h2>
-      <div class="tablewrap">
+      <div tabindex="0" class="tablewrap">
         <table class="breakdown" id="receipts-table">
           <thead><tr><th>Date</th><th>Client</th><th>Bill</th><th class="num">Credited</th><th class="num">Deducted</th><th>How</th><th></th></tr></thead>
           <tbody></tbody>
@@ -266,7 +266,7 @@
           <button class="btn ghost" type="button" id="st-cancel" hidden>Cancel edit</button>
         </div>
       </form>
-      <div class="tablewrap">
+      <div tabindex="0" class="tablewrap">
         <table class="breakdown" id="statement-table">
           <thead><tr><th>FY</th><th>Qtr</th><th>Deductor</th><th>TAN</th><th>Section</th><th class="num">Paid</th><th class="num">Deducted</th><th></th></tr></thead>
           <tbody></tbody>
@@ -342,7 +342,7 @@
     <section class="card">
       <h2>Where your data lives</h2>
       <p class="hint">One JSON file, readable only by your user account, written atomically so an interrupted save cannot corrupt it. Back it up by copying it. This tool makes no network request of any kind: it files nothing on the GST portal and reads nothing from the income-tax portal — you download your own 26AS and import it.</p>
-      <pre id="data-file-full"></pre>
+      <pre tabindex="0" id="data-file-full"></pre>
     </section>
   </section>
 
