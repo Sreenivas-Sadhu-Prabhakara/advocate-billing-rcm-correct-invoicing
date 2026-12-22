@@ -74,3 +74,18 @@ td .charge { font-size: .7rem; }
 .gap { color: var(--bad); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ok-num { color: var(--ok); font-variant-numeric: tabular-nums; }
 .breakdown td.num, .breakdown th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* .btn and the stacked rows below set display, which would beat the attribute. */
+[hidden] { display: none !important; }
+
+/* On a phone a wide table would hide its figures and buttons past the edge: one block per row. */
+@media (max-width: 640px) {
+  .breakdown, .breakdown tbody, .breakdown tr, .breakdown td { display: block; }
+  .breakdown thead { display: none; }
+  .breakdown tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .breakdown td { border: 0; padding: 3px 0; }
+  .breakdown td[data-label] { display: flex; justify-content: space-between; gap: 14px; text-align: right; }
+  .breakdown td[data-label]::before { content: attr(data-label); font-family: var(--sans); color: var(--ink-3); text-align: left; flex: none; }
+  .breakdown td[data-label=""] { justify-content: flex-start; }
+  .breakdown td[data-label=""]::before { content: none; }
+}

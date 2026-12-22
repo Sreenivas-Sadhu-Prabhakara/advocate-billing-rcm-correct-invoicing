@@ -60,6 +60,9 @@ func (r *Register) Bills() []BillStatus {
 		b.PaidGross = b.Received >= computed.InvoiceTotal && computed.TDS.Amount > 0
 
 		switch {
+		case b.Received == 0 && computed.TDS.Amount == 0:
+			b.Diagnosis = append(b.Diagnosis, Finding{"warn",
+				fmt.Sprintf("Nothing received yet. Expect the whole bill, %s: no tax is due to be deducted from it.", computed.InvoiceTotal), ""})
 		case b.Received == 0:
 			b.Diagnosis = append(b.Diagnosis, Finding{"warn",
 				fmt.Sprintf("Nothing received yet. Expect %s: the bill of %s less %s deducted under section %s.",
@@ -88,8 +91,8 @@ func (r *Register) Bills() []BillStatus {
 				fmt.Sprintf("The client withheld %s; the tool expected %s. Ask for the %s: whatever was withheld has to show up in your %s, and only the figure actually deposited is a credit you can claim.", b.TDSWithheld, computed.TDS.Amount, law.Certificate, law.Statement),
 				law.Rule(law.CertificateSection)})
 		}
-		if paidOn, ok := firstPaid[computed.InvoiceID]; ok && computed.TDS.Applies {
-			if note, crossed := lawCrossing(computed.Date, paidOn); crossed {
+		if paidOn, ok := firstPaid[computed.InvoiceID]; ok && (computed.TDS.Applies || b.TDSWithheld > 0) {
+			if note, crossed := lawCrossing(computed.Date, paidOn, computed.TDS.FeesThisBill); crossed {
 				b.Diagnosis = append(b.Diagnosis, note)
 			}
 		}
@@ -104,15 +107,25 @@ func (r *Register) Bills() []BillStatus {
 }
 
 // lawCrossing warns where the bill and the first money against it fall either
-// side of 1 April 2026. The Act that governs is the one in force at the earlier
+// side of a change in the law. What governs is the law in force at the earlier
 // of credit in the client's books and payment, and the tool only knows the bill
 // date and the payment date.
-func lawCrossing(billed, paid string) (Finding, bool) {
+func lawCrossing(billed, paid string, fees Paise) (Finding, bool) {
 	at, first := LawOn(billed), LawOn(paid)
 	if at.Act == first.Act {
-		return Finding{}, false
+		// Only the yearly limit moved, so a fee above both is due either way.
+		if at.Threshold == first.Threshold || fees > max(at.Threshold, first.Threshold) {
+			return Finding{}, false
+		}
+		text := fmt.Sprintf("This bill is dated %s, and the tool has used the yearly limit of that date, %s. The first money came on %s, when the limit was %s. ", longDate(billed), at.Threshold, longDate(paid), first.Threshold)
+		if paid < billed {
+			text += "The payment came first, so its own year and limit decide whether tax was due."
+		} else {
+			text += "If the client had not credited your fee in its books before then, the later year and limit decide, and nothing may have been due. Ask before you say it should have deducted."
+		}
+		return Finding{"warn", text, first.Rule(first.Section)}, true
 	}
-	text := fmt.Sprintf("This bill is dated %s, and the tool has used the law of that date. The first money came on %s, under the %s. ", billed, paid, first.Act)
+	text := fmt.Sprintf("This bill is dated %s, and the tool has used the law of that date. The first money came on %s, under the %s. ", longDate(billed), longDate(paid), first.Act)
 	if paid < billed {
 		text += fmt.Sprintf("The payment came first, so the client should have deducted under section %s, with %s as the certificate and the credit in %s.", first.Quote(), first.Certificate, first.Statement)
 	} else {
@@ -193,7 +206,7 @@ func (r *Register) Reconcile(fy string) Reconciliation {
 		}
 		row := &ClientYear{
 			ClientID: id, ClientName: name, Kind: string(client.Kind), FY: fy,
-			TAN: client.TAN, Duty: client.Duty(), Findings: []Finding{},
+			TAN: client.TAN, Duty: client.InYear(fy).Duty(), Findings: []Finding{},
 		}
 		byClient[id] = row
 		order = append(order, id)
@@ -235,6 +248,7 @@ func (r *Register) Reconcile(fy string) Reconciliation {
 	}
 
 	// The statement: match each line to a client by TAN, then by name.
+	sources := map[string]string{}
 	for _, line := range r.Statement {
 		if line.FY != fy {
 			continue
@@ -246,6 +260,11 @@ func (r *Register) Reconcile(fy string) Reconciliation {
 		}
 		row := get(id)
 		row.StatementRows++
+		if had, ok := sources[id]; ok && had != line.Source {
+			row.Findings = append(row.Findings, Finding{"warn",
+				fmt.Sprintf("The lines for this client come partly from %s and partly from the AIS. Both report the same deductions, so a deduction may be counted twice here and hide a missing credit. Keep one of the two.", law.Statement), ""})
+		}
+		sources[id] = line.Source
 		row.StatementTDS += line.TaxDeducted
 		row.StatementPaid += line.AmountPaid
 	}

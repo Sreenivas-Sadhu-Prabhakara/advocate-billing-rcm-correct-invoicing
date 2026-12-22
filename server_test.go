@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -401,4 +402,65 @@ func TestEverythingSurvivesAReopen(t *testing.T) {
 				bills[0].GSTCharged, bills[0].GSTClientPays)
 		}
 	})
+}
+
+func TestAnUntickedDeductionBoxIsKept(t *testing.T) {
+	srv, _ := newTestServer(t)
+	for name, body := range map[string]map[string]any{
+		"unticked": {"name": "Nil Certificate Ltd", "kind": "business", "payer": "entity", "deductsTds": false},
+		"not sent": {"name": "Acme", "kind": "business", "payer": "entity"},
+	} {
+		saved := decode[advocate.Client](t, do(t, srv, http.MethodPut, "/api/client", body))
+		if saved.ID == "" || saved.DeductsTDS != (name == "not sent") {
+			t.Errorf("%s: saved %+v", name, saved)
+		}
+	}
+}
+
+func TestAnswersFromAYearOnKeepLastYearsBills(t *testing.T) {
+	srv, _ := newTestServer(t)
+	body := map[string]any{"name": "Sharma Traders", "kind": "business", "payer": "large", "aboveThreshold": true, "deductsTds": true}
+	client := decode[advocate.Client](t, do(t, srv, http.MethodPut, "/api/client", body))
+	do(t, srv, http.MethodPut, "/api/invoice", map[string]any{
+		"date": "2025-06-01", "clientId": client.ID, "lines": []map[string]any{{"kind": "fee", "amount": 1_00_000_00}},
+	})
+	body["id"], body["payer"], body["deductsTds"] = client.ID, "small", false
+	if rec := do(t, srv, http.MethodPut, "/api/client", body); rec.Code != http.StatusBadRequest {
+		t.Fatalf("last year's bill changed without a word: %d %s", rec.Code, rec.Body)
+	}
+	body["since"] = "2026-27"
+	if rec := do(t, srv, http.MethodPut, "/api/client", body); rec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/client = %d: %s", rec.Code, rec.Body)
+	}
+	bills := decode[billsResponse](t, do(t, srv, http.MethodGet, "/api/bills?fy=2025-26", nil))
+	if bills.Totals.TDS != advocate.Rupees(10_000) {
+		t.Errorf("last year's deduction = %s", bills.Totals.TDS)
+	}
+}
+
+func TestAnEmptyDataFileIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "book.json")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenStore(path); err == nil || !strings.Contains(err.Error(), "backup") {
+		t.Errorf("an empty data file opened as a new book: %v", err)
+	}
+}
+
+func TestAFailedSaveLeavesTheBookAlone(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "file-not-folder")
+	if err := os.WriteFile(folder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := &Store{path: filepath.Join(folder, "book.json"), book: advocate.New()}
+	if err := store.Write(func(book *advocate.Register) error {
+		_, err := book.PutClient(advocate.Client{Name: "Acme"})
+		return err
+	}); err == nil {
+		t.Fatal("the save should have failed")
+	}
+	if n := len(store.book.Clients); n != 0 {
+		t.Errorf("the book holds %d clients that are not on disk", n)
+	}
 }

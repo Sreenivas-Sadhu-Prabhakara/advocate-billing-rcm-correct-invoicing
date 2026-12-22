@@ -282,6 +282,7 @@ func ComputeInvoice(practice Practice, client Client, p Params, inv Invoice, pri
 	}
 	c.FY, _ = FinancialYear(inv.Date)
 	c.Quarter, _ = Quarter(inv.Date)
+	client = client.InYear(c.FY)
 
 	c.Treatment = Determine(practice, client, p)
 	if inv.ChargeOverride != "" && inv.ChargeOverride != c.Treatment.Charge {
@@ -379,6 +380,15 @@ func computeTDS(practice Practice, client Client, p Params, c Computed, priorFee
 	}
 	t.CumulativeAfter = priorFees + t.FeesThisBill
 
+	// The turnover recorded for GST answers the payer question too, wherever it
+	// is above the higher limit or not above the lower one.
+	switch {
+	case client.Payer == PayerSmall && client.PrevFYTurnover > Rupees(1_00_00_000):
+		t.Warnings = append(t.Warnings, fmt.Sprintf("Last year's turnover for this client is recorded as %s, yet it is also recorded as not above %s. If the turnover is right, it has to deduct. Check the client's details.", client.PrevFYTurnover, smallPayerLimits))
+	case client.Payer == PayerLarge && client.PrevFYTurnover > 0 && client.PrevFYTurnover <= Rupees(50_00_000):
+		t.Warnings = append(t.Warnings, fmt.Sprintf("Last year's turnover for this client is recorded as %s, yet it is also recorded as above %s. If the turnover is right, it does not have to deduct. Check the client's details.", client.PrevFYTurnover, smallPayerLimits))
+	}
+
 	if !client.DeductsTDS {
 		t.Reason = "This client is recorded as one that does not deduct tax at source."
 		text := "The obligation to deduct falls on the person paying the fees. If this client does deduct, turn it on in the client's details."
@@ -388,9 +398,6 @@ func computeTDS(practice Practice, client Client, p Params, c Computed, priorFee
 			} else {
 				t.Reason += fmt.Sprintf(" An individual or a Hindu undivided family is not required to deduct where last year's turnover was not above %s.", smallPayerLimits)
 				rule = law.Rule(law.Section) + "; s. " + law.PayerRule
-			}
-			if client.Payer == PayerSmall && client.PrevFYTurnover > Rupees(1_00_00_000) {
-				t.Warnings = append(t.Warnings, fmt.Sprintf("Last year's turnover for this client is recorded as %s, yet it is also recorded as not above %s. If the turnover is right, it has to deduct. Check the client's details.", client.PrevFYTurnover, smallPayerLimits))
 			}
 			text += fmt.Sprintf(" Where such a client pays you more than ₹50 lakh in the year, section %s has a deduction of its own, which this tool does not work out.", law.SmallPayerSection)
 		}
@@ -427,6 +434,11 @@ func computeTDS(practice Practice, client Client, p Params, c Computed, priorFee
 		t.Reason = fmt.Sprintf("Fees to this client in %s were already past %s, so the deduction is on this bill's %s.", c.FY, t.Threshold, t.FeesThisBill)
 	}
 
+	// https://taxguru.in/income-tax/revised-tds-tcs-rate-applicable-wef-14-05-2020.html
+	if c.Date >= "2020-05-14" && c.Date <= "2021-03-31" && t.RateBps == 1000 {
+		t.Warnings = append(t.Warnings, "From 14 May 2020 to 31 March 2021 the rate was cut from 10% to 7.5%. The tool has used 10% here, so a client that deducted 7.5% then was right.")
+	}
+
 	noPANRate := max(t.RateBps, p.TDSNoPANRateBps)
 	t.Amount = TaxAt(t.Base, t.RateBps)
 	t.NoPANAmount = TaxAt(t.Base, noPANRate)
@@ -451,7 +463,11 @@ func computeTDS(practice Practice, client Client, p Params, c Computed, priorFee
 			t.Warnings = append(t.Warnings, fmt.Sprintf("The tool has assumed this client has to deduct, because nobody has recorded who pays. An individual, proprietor or HUF with last year's turnover not above %s does not: then nothing is due and %s should arrive. Edit the client to settle it.", smallPayerLimits, c.InvoiceTotal))
 		}
 	case DutyNone:
-		t.Warnings = append(t.Warnings, "This client is recorded as deducting, although the law does not require it to. The figure below follows what it does.")
+		text := "This client is recorded as deducting, although an individual or HUF below the turnover limits does not have to. The deduction shown follows what it does."
+		if client.Kind == PrivatePerson {
+			text = "This client is recorded as deducting. An individual or HUF paying for a personal matter does not have to; a society, a trust or any other body does, even without a business. The deduction shown follows what it does."
+		}
+		t.Warnings = append(t.Warnings, text)
 	}
 
 	t.Basis = append(t.Basis,
@@ -540,7 +556,7 @@ func CheckBill(practice Practice, client Client, p Params, in CheckInput) CheckV
 			"Notification No. 12/2017 and 13/2017-Central Tax (Rate)"})
 	default:
 		v.Findings = append(v.Findings, Finding{"ok",
-			fmt.Sprintf("The GST on the bill is right: %s, because %s.", in.GSTShown, strings.ToLower(computed.Treatment.WhoPays)),
+			fmt.Sprintf("The GST on the bill is right: %s. Who pays: %s.", in.GSTShown, computed.Treatment.WhoPays),
 			SummariseBasis(computed.Treatment.Basis)})
 	}
 

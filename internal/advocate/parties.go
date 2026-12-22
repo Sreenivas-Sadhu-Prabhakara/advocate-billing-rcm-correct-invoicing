@@ -156,11 +156,11 @@ func ParsePayer(raw string) (Payer, error) {
 func (p Payer) Label() string {
 	switch p {
 	case PayerEntity:
-		return "company, firm or other body — deducts"
+		return "company, firm, other body: deducts"
 	case PayerLarge:
-		return "above the limit: individual or HUF — deducts"
+		return "individual or HUF above limit: deducts"
 	case PayerSmall:
-		return "below the limit: individual or HUF — no TDS"
+		return "individual or HUF below limit: no TDS"
 	}
 	return "not recorded — choose one"
 }
@@ -193,6 +193,52 @@ type Client struct {
 	// own. Zero means use the rate in Params.
 	TDSRateBps int    `json:"tdsRateBps"`
 	Note       string `json:"note"`
+	// Earlier are the answers that held before the ones above, oldest first.
+	Earlier []YearlyAnswers `json:"earlier,omitempty"`
+}
+
+// YearlyAnswers are the facts the law tests afresh each financial year: a
+// client below the turnover limit this year may have been above it last year,
+// and last year's bills go by last year's answer.
+type YearlyAnswers struct {
+	// Until is the first financial year they no longer hold for, "2026-27".
+	Until          string `json:"until"`
+	Payer          Payer  `json:"payer"`
+	DeductsTDS     bool   `json:"deductsTds"`
+	TDSRateBps     int    `json:"tdsRateBps"`
+	PrevFYTurnover Paise  `json:"prevFyTurnover"`
+	AboveThreshold bool   `json:"aboveThreshold"`
+}
+
+func (c Client) yearly(until string) YearlyAnswers {
+	return YearlyAnswers{until, c.Payer, c.DeductsTDS, c.TDSRateBps, c.PrevFYTurnover, c.AboveThreshold}
+}
+
+// InYear is the client with the answers that held in a financial year.
+func (c Client) InYear(fy string) Client {
+	for _, e := range c.Earlier {
+		if fy < e.Until {
+			c.Payer, c.DeductsTDS, c.TDSRateBps = e.Payer, e.DeductsTDS, e.TDSRateBps
+			c.PrevFYTurnover, c.AboveThreshold = e.PrevFYTurnover, e.AboveThreshold
+			break
+		}
+	}
+	return c
+}
+
+// answersFrom is the history of a client whose answers change from a financial
+// year on: the years before it keep what held then.
+func (c Client) answersFrom(fy string) []YearlyAnswers {
+	held, kept := c.yearly(fy), []YearlyAnswers{}
+	for _, e := range c.Earlier {
+		if e.Until >= fy {
+			held = e
+			held.Until = fy
+			break
+		}
+		kept = append(kept, e)
+	}
+	return append(kept, held)
 }
 
 var (
@@ -298,14 +344,16 @@ func PANHint(c Client) string {
 	if !known {
 		return ""
 	}
-	odd := (c.Kind == PrivatePerson && pan[3] != 'P' && pan[3] != 'H') ||
-		(c.Kind == BusinessEntity && pan[3] == 'P' && c.Payer != PayerSmall && c.Payer != PayerLarge)
 	person := pan[3] == 'P' || pan[3] == 'H'
+	odd := c.Kind == PrivatePerson && !person
 	if c.asksPayer() && ((c.Payer == PayerEntity && person) || ((c.Payer == PayerSmall || c.Payer == PayerLarge) && !person)) {
 		return fmt.Sprintf("The PAN says %s, but for TDS this client is recorded as: %s. One of the two is wrong, and it changes whether tax is deducted.", what, c.Payer.Label())
 	}
+	if c.Kind == BusinessEntity && person && c.Payer == PayerUnknown {
+		return fmt.Sprintf("The PAN says %s. A proprietor's or a family's business is still a business entity for GST, but for TDS it deducts only above a turnover limit: choose who pays in this client's details.", what)
+	}
 	if odd {
-		return fmt.Sprintf("The PAN says %s, but this client is recorded as %s. One of the two is wrong, and it changes who pays the GST.", what, c.Kind.Label())
+		return fmt.Sprintf("The PAN says %s, but this client is recorded as %s. If it carries on business, that is wrong and changes who pays the GST. With or without a business, it has to deduct tax: only an individual or HUF paying for a personal matter does not.", what, c.Kind.Label())
 	}
 	return fmt.Sprintf("The PAN says %s.", what)
 }

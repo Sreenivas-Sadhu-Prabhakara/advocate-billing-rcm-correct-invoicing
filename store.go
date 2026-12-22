@@ -44,7 +44,8 @@ func OpenStore(path string) (*Store, error) {
 		return nil, fmt.Errorf("could not read the data file %s: %w", absolute, err)
 	}
 	if len(raw) == 0 {
-		return s, nil
+		// An empty file is a cut-off one, not a new book. Opening it as new would hide the loss.
+		return nil, fmt.Errorf("the data file %s is empty: put your backup copy in its place, or delete the file to start a new book", absolute)
 	}
 	loaded := advocate.New()
 	if err := json.Unmarshal(raw, loaded); err != nil {
@@ -67,22 +68,34 @@ func (s *Store) Read(fn func(book *advocate.Register)) {
 	fn(s.book)
 }
 
-// Write runs fn against the book under a write lock and saves the file if fn
-// succeeds. Nothing is saved if fn fails, and the domain validates every edit
-// before it touches a row, so a rejected edit leaves memory untouched too.
+// Write runs fn against a copy of the book under a write lock, saves the copy,
+// and only then makes it the book. If fn or the save fails, memory and disk
+// both still hold what they held before.
 func (s *Store) Write(fn func(book *advocate.Register) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := fn(s.book); err != nil {
+	raw, err := json.Marshal(s.book)
+	if err != nil {
+		return fmt.Errorf("could not copy the book: %w", err)
+	}
+	next := advocate.New()
+	if err := json.Unmarshal(raw, next); err != nil {
+		return fmt.Errorf("could not copy the book: %w", err)
+	}
+	if err := fn(next); err != nil {
 		return err
 	}
-	return s.save()
+	if err := s.save(next); err != nil {
+		return err
+	}
+	s.book = next
+	return nil
 }
 
 // save writes the data file atomically: a temporary file in the same
 // directory, flushed to disk, then renamed over the target.
-func (s *Store) save() error {
-	raw, err := json.MarshalIndent(s.book, "", "  ")
+func (s *Store) save(book *advocate.Register) error {
+	raw, err := json.MarshalIndent(book, "", "  ")
 	if err != nil {
 		return fmt.Errorf("could not encode the book: %w", err)
 	}

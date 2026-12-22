@@ -184,8 +184,21 @@ func (r *Register) Client(id string) (Client, bool) {
 }
 
 // PutClient adds a client or replaces one by id, after validating it.
-func (r *Register) PutClient(in Client) (Client, error) {
+func (r *Register) PutClient(in Client) (Client, error) { return r.PutClientFrom(in, "") }
+
+// EveryYear is the answer to "from when?" of an advocate correcting a mistake.
+const EveryYear = "all"
+
+// PutClientFrom is PutClient where the yearly answers hold from a financial
+// year on, or for EveryYear. Blank is refused where new answers would change
+// what a bill of an earlier year came to.
+func (r *Register) PutClientFrom(in Client, since string) (Client, error) {
 	in.Normalise()
+	since = strings.TrimSpace(since)
+	if since != "" && since != EveryYear && !fyShape(since) {
+		return Client{}, fmt.Errorf("%q is not a financial year — write it as 2026-27", since)
+	}
+	in.Earlier = nil
 	if in.ID == "" {
 		in.Kind, _ = ParseClientKind(string(in.Kind))
 		if !in.DeductsTDS {
@@ -211,12 +224,39 @@ func (r *Register) PutClient(in Client) (Client, error) {
 	}
 	for i := range r.Clients {
 		if r.Clients[i].ID == in.ID {
+			switch since {
+			case EveryYear:
+			case "":
+				in.Earlier = r.Clients[i].Earlier
+				if bills := r.earlierBillsChanged(i, in); len(bills) > 0 {
+					return Client{}, fmt.Errorf("%s: these answers would change what earlier bills come to (%s). Say from which year they hold, or that they hold for every year", in.Name, strings.Join(bills, ", "))
+				}
+			default:
+				in.Earlier = r.Clients[i].answersFrom(since)
+			}
 			r.Clients[i] = in
 			r.sort()
 			return in, nil
 		}
 	}
 	return Client{}, fmt.Errorf("no client has the id %q", in.ID)
+}
+
+// earlierBillsChanged names the bills of past financial years that would come
+// to something else if the client at i were replaced.
+func (r *Register) earlierBillsChanged(i int, in Client) []string {
+	trial := *r
+	trial.Clients = slices.Clone(r.Clients)
+	trial.Clients[i] = in
+	before, after := r.Priced(), trial.Priced()
+	names := []string{}
+	for n, b := range before {
+		a := after[n]
+		if b.FY < CurrentFY() && (b.TDS.Amount != a.TDS.Amount || b.Treatment.Charge != a.Treatment.Charge) {
+			names = append(names, b.Number)
+		}
+	}
+	return names
 }
 
 // RemoveClient deletes a client, refusing while bills or receipts point at it.

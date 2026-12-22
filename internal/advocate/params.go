@@ -137,7 +137,11 @@ func (p *Params) Normalise() {
 	if p.TDSNoPANRateBps == 0 {
 		p.TDSNoPANRateBps = DefaultParams().TDSNoPANRateBps
 	}
-	p.TDSSection = strings.TrimSpace(p.TDSSection)
+	// Every file saved before the section was dated carries 194J, which nobody
+	// chose. The table gives the same for each bill it was right for.
+	if p.TDSSection = strings.TrimSpace(p.TDSSection); strings.EqualFold(p.TDSSection, "194J") {
+		p.TDSSection = ""
+	}
 	for _, slot := range []*Option{&p.GovernmentClient, &p.SeniorToAdvocate, &p.ForeignClient} {
 		if parsed, err := ParseOption(string(*slot)); err == nil {
 			*slot = parsed

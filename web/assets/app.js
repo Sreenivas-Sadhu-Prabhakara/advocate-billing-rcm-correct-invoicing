@@ -22,7 +22,11 @@
     if (level) box.setAttribute("data-level", level); else box.removeAttribute("data-level");
     box.hidden = !message;
   }
-  function fail(err) { flash(err && err.message ? err.message : String(err), "bad"); }
+  function fail(err) {
+    flash(err && err.message ? err.message : String(err), "bad");
+    // The message sits above the form that failed, off the screen on a phone.
+    byId("flash").scrollIntoView({ block: "center" });
+  }
 
   function api(method, path, body, raw) {
     var options = { method: method, headers: {} };
@@ -92,6 +96,15 @@
     if (!state) return null;
     for (var i = 0; i < state.clients.length; i++) if (state.clients[i].id === id) return state.clients[i];
     return null;
+  }
+
+  // On a phone each row is stacked, so every cell carries its column's name.
+  function labelCells(table) {
+    var names = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return th.textContent; });
+    Array.prototype.forEach.call(table.querySelectorAll("tbody tr"), function (row) {
+      if (row.cells.length !== names.length) return;
+      names.forEach(function (name, i) { row.cells[i].setAttribute("data-label", name); });
+    });
   }
 
   function options(select, items, keep) {
@@ -234,6 +247,10 @@
   function renderClientForm() {
     options(byId("cl-kind"), state.defaults.clientKinds);
     options(byId("cl-payer"), state.defaults.payers);
+    var years = state.years.indexOf(state.currentFy) < 0 ? [state.currentFy].concat(state.years) : state.years;
+    options(byId("cl-since"), [{ code: "", label: "choose, if an answer changed" }].concat(years.map(function (fy) {
+      return { code: fy, label: "from " + fy + "; earlier bills keep the old answers" };
+    }), [{ code: "all", label: "every year; I am correcting a mistake" }]));
     toggleBusinessOnly();
   }
   function toggleBusinessOnly() {
@@ -270,7 +287,8 @@
       payer: asksPayer(byId("cl-kind").value) ? byId("cl-payer").value : "",
       deductsTds: byId("cl-deducts").checked,
       tdsRateBps: toBps(byId("cl-rate").value, "Deduction rate"),
-      note: byId("cl-note").value
+      note: byId("cl-note").value,
+      since: byId("cl-id").value ? byId("cl-since").value : ""
     };
     return client;
   }
@@ -291,6 +309,13 @@
     byId("client-form-title").textContent = client ? "Edit " + client.name : "Add a client";
     byId("cl-save").textContent = client ? "Save changes" : "Add client";
     byId("cl-cancel").hidden = !client;
+    byId("cl-since").value = "";
+    byId("cl-since-field").hidden = !client;
+    byId("cl-earlier").textContent = (client && client.earlier || []).map(function (e) {
+      return "Bills before " + e.until + " use: " + (e.deductsTds ? "deducts" + (e.tdsRateBps ? " at " + pct(e.tdsRateBps) : "") : "does not deduct") +
+        (e.payer ? ", " + labelFor(state.defaults.payers, e.payer) : "") +
+        (e.prevFyTurnover ? ", turnover " + money(e.prevFyTurnover) : e.aboveThreshold ? ", turnover above the GST threshold" : "") + ".";
+    }).join(" ");
     toggleBusinessOnly();
   }
 
@@ -356,6 +381,7 @@
         gst.appendChild(chargeBadge(payload.treatment));
       }).catch(function () { clear(gst); gst.appendChild(el("span", "charge", "—")); });
     });
+    labelCells(byId("clients-table"));
   }
 
   function labelFor(list, code) {
@@ -462,13 +488,15 @@
   });
 
   function fillBillForm(bill) {
+    // The note and the GST choice as saved: the priced bill carries neither.
+    var saved = bill ? state.invoices.filter(function (inv) { return inv.id === bill.invoiceId; })[0] || {} : {};
     byId("bl-id").value = bill ? bill.invoiceId : "";
     byId("bl-client").value = bill ? bill.clientId : (state.clients[0] ? state.clients[0].id : "");
     byId("bl-date").value = bill ? bill.date : state.today;
     byId("bl-number").value = bill ? bill.number : "";
     byId("bl-matter").value = bill ? bill.matter : "";
-    byId("bl-note").value = "";
-    byId("bl-override").value = bill && bill.overridden ? bill.treatment.charge : "";
+    byId("bl-note").value = saved.note || "";
+    byId("bl-override").value = saved.chargeOverride || "";
     billLines = bill ? bill.lines.map(function (line) {
       return { kind: line.kind, description: line.description, amount: plainRupees(line.amount) };
     }) : [];
@@ -542,7 +570,8 @@
     if (bill.gstClientPays) {
       figureRow(table, "GST your client pays the government itself", money(bill.gstClientPays), "muted");
     }
-    figureRow(table, "Less tax deductible at source (s. " + bill.tds.section + (bill.tds.rateBps ? " at " + pct(bill.tds.rateBps) : "") + ")", money(bill.tds.amount));
+    figureRow(table, bill.tds.applies ? "Less tax deductible at source (s. " + bill.tds.section + " at " + pct(bill.tds.rateBps) + ")" :
+      "Tax deductible at source: none", money(bill.tds.amount));
     figureRow(table, "You should receive", money(bill.netReceivable), "total");
     out.appendChild(table);
 
@@ -598,6 +627,7 @@
         row.appendChild(actions);
         body.appendChild(row);
       });
+      labelCells(byId("bills-table"));
 
       var totals = byId("bills-totals");
       clear(totals);
@@ -625,18 +655,22 @@
 
   /* ---------- receipts ---------- */
 
+  // A payment on account names its client in the same list as the bills.
+  var onAccount = "client:";
+
   function renderReceiptPickers() {
-    var items = [{ code: "", label: "On account — no particular bill" }];
+    var items = [{ code: "", label: "— choose a bill —" }];
     state.invoices.forEach(function (inv) {
       var client = clientByID(inv.clientId);
       items.push({ code: inv.id, label: inv.number + " · " + (client ? client.name : "?") + " · " + inv.date });
     });
+    state.clients.forEach(function (c) { items.push({ code: onAccount + c.id, label: "On account, no particular bill · " + c.name }); });
     options(byId("rc-bill"), items);
   }
 
   function fillReceiptForm(receipt) {
     byId("rc-id").value = receipt ? receipt.id : "";
-    byId("rc-bill").value = receipt ? (receipt.invoiceId || "") : "";
+    byId("rc-bill").value = receipt ? (receipt.invoiceId || onAccount + receipt.clientId) : "";
     byId("rc-date").value = receipt ? receipt.date : state.today;
     byId("rc-amount").value = receipt ? fieldRupees(receipt.amount) : "";
     byId("rc-tds").value = receipt ? fieldRupees(receipt.tdsWithheld) : "";
@@ -653,11 +687,10 @@
     try {
       var invoiceId = byId("rc-bill").value;
       var clientId = "";
-      if (!invoiceId) {
-        // A payment on account still belongs to somebody, so take the client
-        // from the bill picker's neighbour: the clients list.
-        clientId = selectedClientID || (state.clients[0] ? state.clients[0].id : "");
-        if (!clientId) throw new Error("Add a client before recording money on account");
+      if (!invoiceId) throw new Error("Choose the bill this money is for, or the client it came from on account");
+      if (invoiceId.indexOf(onAccount) === 0) {
+        clientId = invoiceId.slice(onAccount.length);
+        invoiceId = "";
       }
       var receipt = {
         id: byId("rc-id").value || "",
@@ -710,6 +743,7 @@
       row.appendChild(actions);
       body.appendChild(row);
     });
+    labelCells(byId("receipts-table"));
   }
 
   /* ---------- TDS reconciliation ---------- */
@@ -787,6 +821,7 @@
       row.appendChild(actions);
       body.appendChild(row);
     });
+    labelCells(byId("statement-table"));
   }
 
   byId("import-run").addEventListener("click", function () {
@@ -866,6 +901,7 @@
         body.appendChild(detail);
       });
       grid.appendChild(body);
+      labelCells(grid);
       wrap.appendChild(grid);
       if (recon.clients.length) out.appendChild(wrap);
 
@@ -893,6 +929,7 @@
           ubody.appendChild(tr);
         });
         unmatched.appendChild(ubody);
+        labelCells(unmatched);
         unmatchedWrap.appendChild(unmatched);
         out.appendChild(unmatchedWrap);
       }
@@ -1001,7 +1038,7 @@
       old.figures.forEach(function (text) { out.appendChild(el("div", "warn", text)); });
       out.appendChild(el("p", "hint", old.changes.length ?
         "Until you change them, these saved figures stay in use. Following the bill date instead changes " + old.changes.length + " saved bill(s):" :
-        "Until you change them, these saved figures stay in use. Following the bill date instead changes no amount on your saved bills, only the section they quote."));
+        "Until you change them, these saved figures stay in use. Following the bill date instead changes no amount on your saved bills."));
       if (old.changes.length) {
         var changes = el("ul", "basis");
         old.changes.forEach(function (text) { changes.appendChild(el("li", null, text)); });
@@ -1021,8 +1058,8 @@
     }
     var unasked = state.clients.filter(function (c) { return asksPayer(c.kind) && !c.payer; });
     if (unasked.length) {
-      out.appendChild(el("div", "warn", "Nobody has recorded who pays for: " + unasked.map(function (c) { return c.name; }).join(", ") +
-        ". An individual, proprietor or HUF below a turnover limit does not have to deduct tax. Edit each client under Clients and choose. Until then its bills keep the deduction setting you saved."));
+      out.appendChild(el("div", "warn", "The tool does not know whether these clients have to deduct tax: " + unasked.map(function (c) { return c.name; }).join(", ") +
+        ". An individual, proprietor or HUF below a turnover limit does not have to. Edit each one under Clients and choose who pays. Until then its bills keep the deduction setting you saved."));
     }
     byId("law-notice").hidden = !old.figures.length && !unasked.length;
   }

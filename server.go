@@ -195,6 +195,9 @@ func (s *Server) handleTreatment(w http.ResponseWriter, r *http.Request) {
 			missing = true
 			return
 		}
+		if fy, err := advocate.FinancialYear(date); err == nil {
+			client = client.InYear(fy)
+		}
 		out.Treatment = advocate.Determine(book.Practice, client, book.Params)
 		out.PANHint = advocate.PANHint(client)
 		out.PriorFees = book.PriorFees(id, date)
@@ -377,7 +380,14 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePutClient(w http.ResponseWriter, r *http.Request) {
-	var in advocate.Client
+	var in struct {
+		advocate.Client
+		// Since is the financial year the answers hold from, or "all".
+		Since string `json:"since"`
+		// DeductsTDS shadows the client's own field, to tell a box left
+		// unticked from one the caller did not send.
+		DeductsTDS *bool `json:"deductsTds"`
+	}
 	if err := decodeBody(r, &in); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
@@ -385,7 +395,14 @@ func (s *Server) handlePutClient(w http.ResponseWriter, r *http.Request) {
 	var saved advocate.Client
 	if err := s.store.Write(func(book *advocate.Register) error {
 		var err error
-		saved, err = book.PutClient(in)
+		if in.DeductsTDS != nil {
+			in.Client.DeductsTDS = *in.DeductsTDS
+		}
+		saved, err = book.PutClientFrom(in.Client, in.Since)
+		if err == nil && in.DeductsTDS != nil && saved.DeductsTDS != *in.DeductsTDS {
+			saved.DeductsTDS = *in.DeductsTDS
+			saved, err = book.PutClient(saved)
+		}
 		return err
 	}); err != nil {
 		writeError(w, http.StatusBadRequest, err)

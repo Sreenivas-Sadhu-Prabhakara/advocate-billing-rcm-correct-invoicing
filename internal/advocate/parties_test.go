@@ -76,6 +76,14 @@ func TestPANHintCatchesAClientTypedAsTheWrongThing(t *testing.T) {
 	if got := PANHint(Client{Kind: BusinessEntity, Payer: PayerSmall, PAN: "ABCPK1234L"}); strings.Contains(got, "wrong") {
 		t.Errorf("a proprietor should not be flagged: %q", got)
 	}
+	// Nor before anybody has said who pays: the GST answer is right as it is.
+	if got := PANHint(Client{Kind: BusinessEntity, PAN: "ABCPK1234L"}); strings.Contains(got, "wrong") || !strings.Contains(got, "choose who pays") {
+		t.Errorf("hint for a proprietor not yet asked = %q", got)
+	}
+	// A trust with no business still has to deduct.
+	if got := PANHint(Client{Kind: PrivatePerson, PAN: "AAATS1234K"}); !strings.Contains(got, "has to deduct") {
+		t.Errorf("hint for a trust = %q", got)
+	}
 	// A company cannot be a proprietor below the turnover limits.
 	if got := PANHint(Client{Kind: BusinessEntity, Payer: PayerSmall, PAN: "AACCA1234C"}); !strings.Contains(got, "wrong") {
 		t.Errorf("a company recorded as a proprietor should be flagged: %q", got)

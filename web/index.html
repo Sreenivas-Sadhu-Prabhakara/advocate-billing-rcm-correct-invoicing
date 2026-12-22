@@ -94,7 +94,8 @@
               <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="cl-above"> Client has confirmed it is above the threshold, without giving a figure</label></div>
             </div>
           </div>
-          <div class="field payer-only"><label for="cl-payer">Who pays, for TDS <span class="hint">An individual, proprietor or HUF deducts only if last year's turnover was above ₹1 crore from business or ₹50 lakh from a profession. Ask again each April.</span></label><select id="cl-payer"></select></div>
+          <div class="field payer-only"><label for="cl-payer">Who pays, for TDS <span class="hint">An individual, proprietor or HUF deducts only if last year's turnover was above ₹1 crore from business or ₹50 lakh from a profession. Ask again each April; earlier bills can keep the old answer.</span></label><select id="cl-payer"></select></div>
+          <div class="field" id="cl-since-field" hidden><label for="cl-since">From when do these answers hold? <span class="hint">turnover, who pays and the deduction are asked afresh each year</span></label><select id="cl-since"></select><p class="hint" id="cl-earlier"></p></div>
           <div class="row3">
             <div class="field"><label for="cl-pan">Client PAN</label><input type="text" id="cl-pan" maxlength="10" spellcheck="false"></div>
             <div class="field"><label for="cl-tan">Client TAN <span class="hint">on every TDS certificate (Form 131, earlier 16A); makes the match exact</span></label><input type="text" id="cl-tan" maxlength="10" spellcheck="false"></div>
@@ -348,7 +349,7 @@
 
     <section class="card">
       <h2>The TDS law the tool uses, by bill date</h2>
-      <p class="hint">The law goes by the date the client credits your fee in its books or pays it, whichever is earlier. The tool uses the bill date for that. Checked on 22 December 2026 — check current rules.</p>
+      <p class="hint">The law goes by the date the client credits your fee in its books or pays it, whichever is earlier. The tool uses the bill date for that. Not in the table: the rate cut to 7.5% from 14 May 2020 to 31 March 2021, and the lower limit before 1 July 2010. Checked on 22 December 2026 — check current rules.</p>
       <div id="law-table"></div>
     </section>
 
